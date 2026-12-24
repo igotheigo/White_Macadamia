@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # White Macadamia - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=0000000000000000000000000000000000000000
+REV=5dddfb153e056691defd30ecd51734189f5f55c2
 REPO=igotheigo/White_Macadamia
 IP=${WM_IP:-100.80.17.50}
 BASE=${WM_BASE:-/root/white-macadamia}
@@ -44,6 +44,32 @@ if curl -fsSL --max-time 180 -o "$TMP/src.tgz" "https://codeload.github.com/$REP
 mkdir -p "$TMP/src"
 tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
+08c0972008e9483a11f34cb9a1d5fb1b343cc1ff15505e235b24f73316c16070  Dockerfile
+79d0956bcfc1cb495bd04c81b61ce29219f710e87bec12fc6678f31dbcfbbff4  app.py
+5d400c666db1c5b674fc20634bd6470daf032bac6481adbf8734c494ef92abf7  requirements.txt
+a8c9f03a434643549cbcf65646f8d97c24674476eaccbdc06a16af3082bf7815  static/css/base.css
+e1de70c84deded42c1b151d9ee9715dec6109d1046bd22a3e457139e349829f8  static/css/camera.css
+ebe6312200ed57faabd189e236bfb286c2d51227e938c2341cf32810d4fcb22a  static/css/mesa.css
+1028ad2486e7846ff50102a2c434f29956d0454a5d21b915bc54d3d50aca93db  static/css/telas.css
+163a2b400e16916ad3196296c946c526d0efce6baf22a2164269ffc62fb9f671  static/fontes/caveat-LICENSE.txt
+d51e2283010e661d9f3dafdc9ff4b82b2ebcb2f7aa43ca48a105f5f68d46cc32  static/fontes/caveat.woff2
+b4062430deffbe0c9bf2a212160cc99e05e3ae0c3617d39a2432a1e5e77ef927  static/icones/apple-180.png
+98cf3a0b2b3f2b049ae75aee5146a037c5383394d78242904a0a7aa7661477ff  static/icones/icone-192.png
+d416ff722a02fbdc041fff19b86da6aac1ac786ac41285e4ee8bd689a79231d8  static/icones/icone-512.png
+bf8d4312e7f42cb6ac743f3e40fd7d46e9451b9143ba8337222e307e13ef6a8b  static/icones/icone-mascara-512.png
+a4412b96078965f3b1144e9a673210a1cb67903ce0366ebe69956e426911ac86  static/icones/icone.svg
+bdac4a45e6125092134d59956634459d8656601b400736bc04b1627405cba45a  static/index.html
+a5507ab4aad7bda45bf2a2f03a83198b11ff4d82a44532b82dd338067abceeab  static/js/ajustes.js
+db3fc0e0d775d7568682c5b2d5a00314151672e6d713be5c02d9bf331af68a82  static/js/app.js
+cd444d0960d4853213adbbde583e7c040fb9b2608472c7480b6bdb954d423ad0  static/js/camera.js
+fb7dcebb1b75ab954da3836f7e44028c55c2d5428ef5e874833c5b4c8017657d  static/js/cameras.js
+b75b2ac095de0b00c340d7ee207d28bae467f8396e136ec646c2b1124f88ceb4  static/js/envio.js
+e2d68a3844b0b43f534c66e95beb4b04b7328e7a0d572566ccb129fed20f3b35  static/js/filtros.js
+aa40d3f659e17f1232e6be2448a0e99870e1a0ebf707faaa6b8dc8a548d0a529  static/js/galeria.js
+5ae6bca2bfb206ad66e20a4705a551f8d74c89ecda41ea9be0ee7540ea362d80  static/js/mesa.js
+d6795524ce927038ebdfc644c6020431680e079fcf62e4a74038bfad458a23b1  static/js/nucleo.js
+3fd7e0c9089906207eb0338b05e002353da22fb4c897747885161cedc5dacfdc  static/manifest.webmanifest
+3a5cf856a21921a592a825fdc8b0da6f3a8ff1f17321c87e7b5f34aad55c245f  static/sw.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
   echo "ERRO: arquivos baixados nao conferem:"; head -5 "$TMP/chk"; echo "Nada foi alterado."; exit 1; fi
