@@ -1,7 +1,7 @@
 /* A visao da camera: o corpo desenhado em volta do visor, os botoes, a foto e o video. */
 import { $, Mola, Rastro, S, aviso, api, duracao, el, elastico, espera, esc, folha, guardarPrefs, ic, prefs, projeta, reduz } from './nucleo.js';
-import { CAMERAS, PALETAS, porId } from './cameras.js';
-import { Laboratorio, letreiro, papel, retrato } from './filtros.js';
+import { CAMERAS, paletasDe, porId } from './cameras.js';
+import { Laboratorio, folheto, letreiro, papel, retrato } from './filtros.js';
 import { EnvioVideo, fotoNova } from './envio.js';
 
 const par = (v) => Math.max(2, Math.round(v / 2) * 2);
@@ -50,7 +50,8 @@ export class Camera {
     this.c = porId(id); this.aberta = true; this.zoom = 1; this.escala = 1; this.novaSemente();
     this.raiz.dataset.camera = id; this.ultT = 0; this.mEv.pular(0); this.abrirDial(false);
     for (const [k, v] of Object.entries(this.c.pele)) this.raiz.style.setProperty('--' + k, v);
-    this.canvas.style.imageRendering = id === 'pixelito' ? 'pixelated' : '';
+    this.canvas.style.imageRendering = this.c.pixel ? 'pixelated' : '';
+    if (id === 'datilografa') document.fonts.load('20px Maquina').catch(() => {});
     $('meta[name=theme-color]').content = getComputedStyle(this.raiz).getPropertyValue('--anel').trim() || '#000';
     if (!this.lab) { try { this.lab = new Laboratorio(this.canvas); } catch (e) { this.recado(e.message); } }
     this.q('.ultima').classList.remove('tem'); this.q('.ultima').style.backgroundImage = '';
@@ -175,7 +176,7 @@ export class Camera {
     const c = this.c, v = this.L.visor, a = this.aj(), f = this.fixo ? this.fixo.w / this.fixo.h : c.formato[this.L.deitado ? 1 : 0];
     let w, h;
     if (this.fixo) ({ w, h } = this.fixo);
-    else if (c.id === 'pixelito') [w, h] = [1024, 896];
+    else if (c.pixel) [w, h] = c.pixel.video;
     else [w, h] = this.tam(Math.min(c.video, Math.max(v.w, v.h) * Math.min(devicePixelRatio, 2.5) * this.escala), f);
     const seg = this.rec ? (performance.now() - this.rec.t0) / 1000 : 0, agora = new Date();
     const est = { data: !!a.date, quando: agora, gravando: !!this.rec, seg }, chave = [c.id, w, h, a.date, agora.getMinutes(), this.rec ? Math.floor(seg) : ''].join();
@@ -278,20 +279,22 @@ export class Camera {
   async foto(fonte, sw, sh, { espelho = false, zoom = 1, formato, ev = this.ev } = {}) {
     const c = this.c, a = this.aj(), t = Date.now(), f = formato || c.formato[this.L.deitado ? 1 : 0];
     const util = (sw / sh > f ? sh * Math.max(f, 1) : (sw / f) * Math.max(f, 1)) / zoom;       // lado maior que a imagem realmente tem
-    let [w, h] = c.id === 'pixelito' ? [1280, 1120] : this.tam(Math.min(c.foto, Math.max(1200, util * 1.2)), f);
+    let [w, h] = c.pixel ? c.pixel.foto : this.tam(Math.min(c.foto, Math.max(1200, util * 1.2)), f);
     this.lab2 ||= new Laboratorio(document.createElement('canvas'));
     const s = document.createElement('canvas'); s.width = w; s.height = h;
     const tem = letreiro(s, c.id, { data: !!a.date, quando: new Date(t) });
     this.v2 = (this.v2 || 0) + 1;
+    if (c.id === 'datilografa') await document.fonts.load('20px Maquina').catch(() => {});
     const ok = this.lab2.revelar(fonte, sw, sh, { camera: c.id, w, h, espelho, zoom, t: Math.random() * 500, semente: this.semente, ...a, ev, sobre: tem ? s : null, sobreV: this.v2, memoria: c.memoria && zoom === this.zoom && !formato ? this.canvas : null });
     if (!ok) throw new Error('Tente de novo.');
     let sai = this.lab2.canvas;
+    if (c.id === 'cordel') { const tt = (a.caption || '').trim(); await document.fonts.load('40px Madeira', tt || 'A').catch(() => {}); sai = folheto(sai, tt, (paletasDe('cordel')[a.palette || 0]).cores); }
     if (c.id === 'instanta' || c.id === 'lambe') { await document.fonts.load('600 40px Caveat', a.caption || 'a').catch(() => {}); sai = (c.id === 'lambe' ? retrato : papel)(sai, (a.caption || '').trim()); }
     const blob = await new Promise((r) => sai.toBlob(r, 'image/jpeg', 0.92));
     if (!blob) throw new Error('O aparelho ficou sem memória.');
     this.novaSemente();
     if (c.id === 'disquete') this.disquete();
-    if (c.revela) this.banho(blob).then(() => { if (this.aberta) this.voar(blob); }); else this.voar(blob);
+    if (c.revela) this.mostrar(blob, c.revela).then(() => { if (this.aberta) this.voar(blob); }); else this.voar(blob);
     await fotoNova(blob, c.id, t);
   }
   async deArquivo(arq) {
@@ -302,16 +305,18 @@ export class Camera {
     } catch { aviso('Não consegui abrir essa foto.'); }
   }
 
-  /* lambe-lambe: primeiro o negativo, depois o retrato. A foto ja esta sendo enviada; toque para pular */
-  banho(blob) {
+  /* como a foto nasce antes de ir para o canto: negativo e retrato (lambe-lambe), prensa (cordel), linha por linha (datilografa).
+     A foto ja esta sendo enviada; toque para pular */
+  mostrar(blob, tipo) {
     this.pular?.();
-    const u = URL.createObjectURL(blob), e = el(`<div class="banho"><img src="${u}" alt=""><span>Negativo</span></div>`), i = $('img', e), r = $('span', e);
+    const u = URL.createObjectURL(blob), e = el(`<div class="banho ${tipo}"><img src="${u}" alt="">${tipo === 'negativo' ? '<span>Negativo</span>' : ''}</div>`), i = $('img', e), r = $('span', e);
     this.q('.visor').append(e);
     return new Promise((ok) => {
-      const dur = reduz() ? 1400 : 3000;
-      const a = i.animate([{ filter: 'invert(1) sepia(.35) brightness(.35)', offset: 0 }, { filter: 'invert(1) sepia(.35) brightness(.95)', offset: 0.18 }, { filter: 'invert(1) sepia(.35) brightness(.95)', offset: 0.5 },
+      const dur = reduz() ? 1400 : { negativo: 3000, prensa: 2000, digita: 2600 }[tipo];
+      const a = i.animate(tipo === 'digita' ? [{ clipPath: 'inset(0 0 100% 0)', easing: 'steps(20)' }, { clipPath: 'inset(0 0 0% 0)', offset: 0.7 }, { clipPath: 'inset(0 0 0% 0)' }]
+        : tipo === 'prensa' ? [{ opacity: 0, transform: reduz() ? 'none' : 'scale(1.16)', easing: 'cubic-bezier(.5,0,.9,.4)' }, { opacity: 1, transform: reduz() ? 'none' : 'scale(.985)', offset: 0.14 }, { opacity: 1, transform: 'none', offset: 0.24 }, { opacity: 1, transform: 'none' }] : [{ filter: 'invert(1) sepia(.35) brightness(.35)', offset: 0 }, { filter: 'invert(1) sepia(.35) brightness(.95)', offset: 0.18 }, { filter: 'invert(1) sepia(.35) brightness(.95)', offset: 0.5 },
         { filter: 'invert(0) sepia(0) brightness(.55)', offset: 0.505 }, { filter: 'invert(0) sepia(0) brightness(1)', offset: 0.8 }, { filter: 'none', offset: 1 }], { duration: dur, fill: 'both' });
-      const troca = setTimeout(() => { r.textContent = 'Retrato'; }, dur * 0.5);
+      const troca = r ? setTimeout(() => { r.textContent = 'Retrato'; }, dur * 0.5) : 0;
       const fim = () => { if (this.pular !== fim) return; this.pular = null; clearTimeout(troca); a.cancel(); e.remove(); URL.revokeObjectURL(u); ok(); };
       this.pular = fim; a.onfinish = fim; e.addEventListener('pointerdown', (q) => { q.stopPropagation(); fim(); });
     });
@@ -345,6 +350,12 @@ export class Camera {
     navigator.vibrate?.(18);
     const k = CAMERAS.indexOf(this.c) % 8, digital = ['ciberlux', 'pixelito', 'disquete'].includes(this.c.id);
     this.som((A, t) => {
+      const nota = (f, d, dur, vol, tipo = 'sine') => { const o = A.createOscillator(), g = A.createGain(); o.type = tipo; o.frequency.value = f; g.gain.setValueAtTime(vol, t + d); g.gain.exponentialRampToValueAtTime(0.0004, t + d + dur); o.connect(g).connect(A.destination); o.start(t + d); o.stop(t + d + dur + 0.01); };
+      if (this.c.id === 'cartucho') { [[523, 0], [659, 0.06], [784, 0.12], [1047, 0.18]].forEach(([f, d]) => nota(f, d, 0.07, 0.035, 'square')); return; }
+      if (this.c.id === 'astigmatica') { [[2093, 0], [2637, 0.07], [3136, 0.14], [4186, 0.23]].forEach(([f, d]) => nota(f, d, 0.5, 0.028)); return; }
+      if (this.c.id === 'cordel') { nota(74, 0, 0.22, 0.4); nota(150, 0.005, 0.08, 0.16, 'triangle'); return; }
+      const tique = (d, vol, tom) => { const n = Math.floor(A.sampleRate * 0.03), b = A.createBuffer(1, n, A.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.exp((-i / n) * 8); const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = tom; f.Q.value = 1.1; g.gain.value = vol; s.connect(f).connect(g).connect(A.destination); s.start(t + d); };
+      if (this.c.id === 'datilografa') { for (let i = 0; i < 20; i++) tique(i * 0.09 + (i % 3) * 0.012, 0.28 + (i % 4) * 0.05, 1500 + (i * 377) % 900); nota(2350, 1.86, 0.7, 0.05); return; }
       if (digital) { for (const [f, d] of this.c.id === 'pixelito' ? [[988, 0], [1319, 0.07]] : [[2100, 0], [2100, 0.09]]) { const o = A.createOscillator(), g = A.createGain(); o.type = this.c.id === 'pixelito' ? 'square' : 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.05, t + d); g.gain.exponentialRampToValueAtTime(0.0005, t + d + 0.06); o.connect(g).connect(A.destination); o.start(t + d); o.stop(t + d + 0.07); } return; }
       for (const [d, vol, tom] of [[0, 0.5, 2600 - k * 220], [0.055 + k * 0.006, 0.34, 1500 - k * 90]]) {
         const n = Math.floor(A.sampleRate * 0.045), b = A.createBuffer(1, n, A.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.exp((-i / n) * 7);
@@ -365,7 +376,7 @@ export class Camera {
     const mime = MIMES.find((m) => MediaRecorder.isTypeSupported(m));
     this.ocupada = false;
     if (!this.aberta || !this.raf || !mime) { som?.getTracks().forEach((t) => t.stop()); if (!mime) aviso('Este navegador não grava vídeo. Abra no Chrome.'); return; }
-    const c = this.c, [w, h] = c.id === 'pixelito' ? [1024, 896] : this.tam(c.video, c.formato[this.L.deitado ? 1 : 0]);
+    const c = this.c, [w, h] = c.pixel ? c.pixel.video : this.tam(c.video, c.formato[this.L.deitado ? 1 : 0]);
     this.fixo = { w, h }; this.desenhar(performance.now() / 1000, true);
     const s = this.canvas.captureStream(30); som?.getAudioTracks().forEach((t) => s.addTrack(t));
     let r;
@@ -394,14 +405,16 @@ export class Camera {
     if (this.rec) return;
     const c = this.c, a = this.aj(), corpo = el('<div class="pilha"></div>');
     const muda = (k, v) => { a[k] = v; guardarPrefs({ cameras: { ...(prefs().cameras || {}), [c.id]: { ...a } } }); };
-    const regua = (k, nome) => { const l = el(`<label class="regua"><span>${nome}</span><output>${Math.round(a[k] * 100)}%</output><input type="range" min="0" max="100" value="${Math.round(a[k] * 100)}" style="--p:${a[k] * 100}%"></label>`), i = $('input', l);
-      i.oninput = () => { $('output', l).textContent = i.value + '%'; i.style.setProperty('--p', i.value + '%'); muda(k, i.value / 100); }; return l; };
+    const num = (k, v) => (k === 'angle' ? Math.round(v * 1.8) + '°' : v + '%');
+    const regua = (k, nome) => { nome = c.rotulos?.[k] || nome; const l = el(`<label class="regua"><span>${nome}</span><output>${num(k, Math.round(a[k] * 100))}</output><input type="range" min="0" max="100" value="${Math.round(a[k] * 100)}" style="--p:${a[k] * 100}%"></label>`), i = $('input', l);
+      i.oninput = () => { $('output', l).textContent = num(k, +i.value); i.style.setProperty('--p', i.value + '%'); muda(k, i.value / 100); }; return l; };
     for (const k of c.ajustes) {
-      if (k === 'mix') corpo.append(regua(k, c.id === 'pixelito' ? 'Contraste' : 'Intensidade'));
+      if (k === 'mix') corpo.append(regua(k, 'Intensidade'));
+      if (k === 'angle') corpo.append(regua(k, 'Ângulo'));
       if (k === 'grain') corpo.append(regua(k, { fitacam: 'Chiado', ciberlux: 'Ruído', disquete: 'Ruído', cassete: 'Chiado', estudio: 'Chiado', fecula: 'Pontinhos' }[c.id] || 'Granulado'));
       if (k === 'date') { const l = el(`<label class="chave"><span>Data na foto</span><input type="checkbox" role="switch" ${a.date ? 'checked' : ''}></label>`); $('input', l).onchange = (e) => muda('date', e.target.checked); corpo.append(l); }
-      if (k === 'caption') { const l = el(`<label class="campo"><span>Legenda escrita no papel</span><input maxlength="40" autocomplete="off" placeholder="Ex.: ${c.id === 'lambe' ? 'lembrança da praça' : 'domingo no parque'}" value="${esc(a.caption || '')}"></label>`); $('input', l).oninput = (e) => muda('caption', e.target.value); corpo.append(l); }
-      if (k === 'palette') { const l = el(`<div class="paletas" role="radiogroup" aria-label="Cores">${PALETAS.map((p, i) => `<button type="button" role="radio" aria-checked="${i === (a.palette || 0)}" data-i="${i}"><i>${p.cores.map((x) => `<b style="background:${x}"></b>`).join('')}</i>${p.nome}</button>`).join('')}</div>`);
+      if (k === 'caption') { const l = el(`<label class="campo"><span>${c.rotulos?.caption || 'Legenda escrita no papel'}</span><input maxlength="40" autocomplete="off" placeholder="Ex.: ${c.exemplo || 'domingo no parque'}" value="${esc(a.caption || '')}"></label>`); $('input', l).oninput = (e) => muda('caption', e.target.value); corpo.append(l); }
+      if (k === 'palette') { const l = el(`<div class="paletas" role="radiogroup" aria-label="Cores">${paletasDe(c.id).map((p, i) => `<button type="button" role="radio" aria-checked="${i === (a.palette || 0)}" data-i="${i}"><i>${p.cores.map((x) => `<b style="background:${x}"></b>`).join('')}</i>${p.nome}</button>`).join('')}</div>`);
         l.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; muda('palette', +b.dataset.i); l.querySelectorAll('button').forEach((q) => q.setAttribute('aria-checked', q === b)); }; corpo.append(l); }
     }
     const pe = el('<div class="botoes"><button type="button" class="bt leve arq">Usar uma foto do celular</button><button type="button" class="bt leve pad">Voltar ao padrão</button></div>');

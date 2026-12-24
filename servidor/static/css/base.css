@@ -1,6 +1,8 @@
 /* Temas, letras, vidro, botoes e campos. Segue o APPLE.md: vidro so no que flutua, letra do sistema,
    aperto letras grandes e abro as pequenas, resposta no toque, respeito a movimento/transparencia/contraste. */
 @font-face{font-family:Caveat;src:url(/fontes/caveat.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Maquina;src:url(/fontes/maquina.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Madeira;src:url(/fontes/madeira.woff2) format("woff2");font-display:swap}
 :root{
   --fundo:#f3e8d5;--papel:#fffaf0;--papel2:#efe2cb;--texto:#38271a;--texto2:#6f5a47;--fio:#38271a1c;--forte:#7a4a28;--no-forte:#fff8ec;--perigo:#b3372a;
   --vidro:#fffaf0a8;--vidro-luz:#ffffffb0;--sombra:#4b2f1626;

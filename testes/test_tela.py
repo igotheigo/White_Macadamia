@@ -21,7 +21,8 @@ subprocess.run(["ffmpeg", "-v", "error", "-y", *fonte, "-vf", "crop=1280:960:x='
 PORTA = 8793
 U = "http://127.0.0.1:%d" % PORTA
 OK = FALHA = 0
-CAMS = ["solara", "nocta", "festa", "instanta", "ciberlux", "fitacam", "bobina", "pixelito", "lambe", "lunar", "ferrotipo", "fecula", "disquete", "cassete", "estudio"]
+CAMS = ["solara", "nocta", "festa", "instanta", "ciberlux", "fitacam", "bobina", "pixelito", "lambe", "lunar", "ferrotipo", "fecula", "disquete", "cassete", "estudio",
+        "cartucho", "astigmatica", "cordel", "datilografa"]
 N = len(CAMS)
 
 
@@ -129,22 +130,23 @@ try:
         n1 = pg.locator(".cam.centro").get_attribute("data-i")
         ver("arrastar desliza a mesa", int(n1) >= 1, n1)
         ver("arrastar nao abre camera", "camera" not in pg.url)
-        for _ in range(16):
+        for _ in range(22):
             arrasta(330, 60, 400, 4, 8); pg.wait_for_timeout(350)
         pg.wait_for_timeout(900)
-        ver("para na ultima", pg.inner_text(".ficha h2") == "Estúdio 74")
+        ver("para na ultima", pg.inner_text(".ficha h2") == "Datilógrafa")
         pg.screenshot(path=SAIDA / "03-mesa-fim.png")
 
         # tocar na camera: escurece e volta a iluminar ja no visor
         pg.evaluate("()=>{window.__v=[];const e=document.querySelector('#veu');const f=()=>{window.__v.push(+e.style.opacity||0);if(window.__v.length<400)requestAnimationFrame(f)};f()}")
         pg.touchscreen.tap(206, 400)
-        camera_pronta(pg, "estudio")
+        camera_pronta(pg, "datilografa")
         v = pg.evaluate("window.__v")
-        ver("escurece por completo e volta", max(v) > 0.98 and v[-1] < 0.05 and pg.url.endswith("#/camera/estudio"), str((max(v), v[-1])))
+        ver("escurece por completo e volta", max(v) > 0.98 and v[-1] < 0.05 and pg.url.endswith("#/camera/datilografa"), str((max(v), v[-1])))
 
         # cada camera: visor vivo, botoes no lugar, foto no formato certo
         esperado = {"solara": .75, "nocta": .75, "festa": .75, "instanta": 1440 * 1.14 / (1440 * 1.33), "ciberlux": .75, "fitacam": 4 / 3, "bobina": 4 / 3, "pixelito": 8 / 7,
-                    "lambe": 1008 / 1308, "lunar": 1, "ferrotipo": .75, "fecula": .75, "disquete": 4 / 3, "cassete": 4 / 3, "estudio": 4 / 3}
+                    "lambe": 1008 / 1308, "lunar": 1, "ferrotipo": .75, "fecula": .75, "disquete": 4 / 3, "cassete": 4 / 3, "estudio": 4 / 3,
+                    "cartucho": 1, "astigmatica": .75, "cordel": 1036 / 1358, "datilografa": .75}
         for k, cid in enumerate(CAMS):
             ir(pg, "#/camera/" + cid); camera_pronta(pg, cid); pg.wait_for_timeout(500)
             viva = pg.evaluate("()=>{const c=document.querySelector('.imagem'),g=c.getContext('webgl'),p=new Uint8Array(4*64);g.readPixels(c.width/2-32,c.height/2,64,1,g.RGBA,g.UNSIGNED_BYTE,p);return new Set(p).size}")
@@ -159,7 +161,9 @@ try:
                 ver("lambe: comeca no negativo", pg.inner_text(".banho span") == "Negativo")
                 pg.screenshot(path=SAIDA / "2-negativo.png")
                 pg.wait_for_function("document.querySelector('.banho span').textContent==='Retrato'", timeout=8000)
+                q = pg.evaluate("()=>{const a=document.querySelector('.banho img').getBoundingClientRect(),b=document.querySelector('.banho').getBoundingClientRect();return [a.top>=b.top-1,a.bottom<=b.bottom+1]}")
                 pg.screenshot(path=SAIDA / "2-retrato.png")
+                ver("lambe: retrato aparece inteiro", all(q), q)
                 pg.wait_for_selector(".banho", state="detached", timeout=8000)
                 with pg.expect_download(timeout=30000):
                     pg.click(".disparo")
@@ -180,10 +184,29 @@ try:
           const g=cv.getContext('webgl'),p=new Uint8Array(4);g.readPixels(165,120,1,1,g.RGBA,g.UNSIGNED_BYTE,p);r[c]=p[0]}return r}""")
         ver("estudio deixa rastro de cometa, solara nao", cauda["estudio"] > 120 and cauda["solara"] < 90, cauda)
 
+        # as de fantasia
+        fan = pg.evaluate("""async()=>{const {Laboratorio,folheto}=await import('/js/filtros.js');const {DEZESSEIS,paletasDe}=await import('/js/cameras.js');await document.fonts.load('20px Maquina');await document.fonts.load('20px Madeira');
+          const cv=document.createElement('canvas'),L=new Laboratorio(cv),f=document.createElement('canvas');f.width=f.height=480;const x=f.getContext('2d'),r={};
+          const px=(X,Y)=>{const g=cv.getContext('webgl'),p=new Uint8Array(4);g.readPixels(X,cv.height-1-Y,1,1,g.RGBA,g.UNSIGNED_BYTE,p);return p[0]};
+          const luz=()=>{x.fillStyle='#101018';x.fillRect(0,0,480,480);x.fillStyle='#fff';x.beginPath();x.arc(240,240,7,0,7);x.fill()};
+          const ast=(a)=>L.revelar(f,480,480,{camera:'astigmatica',w:480,h:480,t:1,semente:.9,mix:.6,grain:0,angle:a});
+          luz();ast(0);r.raioH=[px(330,240),px(240,330),px(320,290)];ast(.5);r.raioV=[px(330,240),px(240,330)];
+          x.fillStyle='#101018';x.fillRect(0,0,480,480);x.fillStyle='#fff';x.fillRect(0,0,480,200);ast(.5);r.ceu=px(240,270);
+          const gr=x.createLinearGradient(0,0,480,480);gr.addColorStop(0,'#103060');gr.addColorStop(.5,'#e08040');gr.addColorStop(1,'#fff');x.fillStyle=gr;x.fillRect(0,0,480,480);
+          L.revelar(f,480,480,{camera:'cartucho',w:512,h:512,t:1,semente:.9,mix:.5,grain:.5});const g=cv.getContext('webgl'),p=new Uint8Array(512*512*4);g.readPixels(0,0,512,512,g.RGBA,g.UNSIGNED_BYTE,p);const s=new Set();for(let i=0;i<p.length;i+=4)s.add('#'+[p[i],p[i+1],p[i+2]].map(v=>v.toString(16).padStart(2,'0')).join(''));r.cores=[...s].filter(c=>!DEZESSEIS.includes(c));r.quantas=s.size;
+          const cor=(q)=>{L.revelar(f,480,480,{camera:'cordel',w:480,h:480,t:1,semente:.9,mix:.5,palette:q});const c=folheto(cv,'',paletasDe('cordel')[q].cores),d=c.getContext('2d').getImageData(5,5,1,1).data;return [d[0],d[1],d[2]].join()};r.papel=[cor(0),cor(1)];
+          r.alt=[folheto(cv,'',paletasDe('cordel')[0].cores).height,folheto(cv,'a volta do gato valente',paletasDe('cordel')[0].cores).height];
+          x.fillStyle='#fff';x.fillRect(0,0,480,480);L.revelar(f,480,480,{camera:'datilografa',w:480,h:480,t:1,semente:.9,mix:.6,grain:.4});const cl=px(243,243);x.fillStyle='#000';x.fillRect(0,0,480,480);L.revelar(f,480,480,{camera:'datilografa',w:480,h:480,t:1,semente:.9,mix:.6,grain:.4});const q=new Uint8Array(480*480*4);g.readPixels(0,0,480,480,g.RGBA,g.UNSIGNED_BYTE,q);let e=0;for(let i=0;i<q.length;i+=4)if(q[i]<120)e++;r.datilo=[cl,e/230400,L.letras];return r}""")
+        ver("astigmatica: ponto de luz vira raio, e o angulo gira", fan["raioH"][0] > 60 and fan["raioH"][0] > fan["raioH"][2] + 30 and fan["raioV"][1] > fan["raioV"][0] + 15, fan)
+        ver("astigmatica: ceu claro nao vira raio", fan["ceu"] < 40, fan["ceu"])
+        ver("cartucho: so as 16 cores", fan["cores"] == [] and fan["quantas"] >= 4, (fan["cores"], fan["quantas"]))
+        ver("cordel: cor do papel e titulo", fan["papel"][0] != fan["papel"][1] and fan["alt"][1] > fan["alt"][0] + 40, (fan["papel"], fan["alt"]))
+        ver("datilografa: branco fica em branco, preto enche de letra, com a letra de maquina", fan["datilo"][0] > 220 and fan["datilo"][1] > .3 and fan["datilo"][2].endswith("true"), fan["datilo"])
+
         # EV: +2 clareia e -2 escurece em TODAS as cameras, sem estourar para o lado errado
         ev = pg.evaluate("""async(cams)=>{const {Laboratorio}=await import('/js/filtros.js');const f=document.createElement('canvas');f.width=320;f.height=240;const x=f.getContext('2d');
           for(let i=0;i<16;i++){const v=50+i*8;x.fillStyle=`rgb(${v+20},${v},${v-10})`;x.fillRect(i*20,0,20,240);}const cv=document.createElement('canvas'),L=new Laboratorio(cv),r={};
-          for(const c of cams)r[c]=[-2,0,2].map(e=>{L.revelar(f,320,240,{camera:c,w:320,h:240,t:1,semente:.9,mix:c==='pixelito'?.5:1,grain:0,ev:e});const g=cv.getContext('webgl'),p=new Uint8Array(320*240*4);g.readPixels(0,0,320,240,g.RGBA,g.UNSIGNED_BYTE,p);let s=0;for(let i=0;i<p.length;i+=4)s+=p[i]+p[i+1]+p[i+2];return s/p.length*4/3|0});return r}""", CAMS)
+          for(const c of cams)r[c]=[-2,0,2].map(e=>{L.revelar(f,320,240,{camera:c,w:320,h:240,t:1,semente:.9,mix:['pixelito','cartucho','cordel','datilografa'].includes(c)?.5:1,grain:0,ev:e});const g=cv.getContext('webgl'),p=new Uint8Array(320*240*4);g.readPixels(0,0,320,240,g.RGBA,g.UNSIGNED_BYTE,p);let s=0;for(let i=0;i<p.length;i+=4)s+=p[i]+p[i+1]+p[i+2];return s/p.length*4/3|0});return r}""", CAMS)
         for cid in CAMS:
             a, m_, z = ev[cid]
             ver("EV clareia e escurece: " + cid, a < m_ - 12 and z > m_ + 12, ev[cid])
@@ -212,9 +235,10 @@ try:
         ver("visor clareou", claro > base + 15, (base, claro))
         pg.screenshot(path=SAIDA / "24-ev.png")
         ver("regua nao cobre os botoes", vaza(pg) == [], vaza(pg))
-        n0 = len(itens(pg)); pg.click(".disparo"); f = espera_itens(pg, n0 + 1)
+        # o cenario anda: le o visor no mesmo instante do disparo (depois ja e outra cena)
+        n0 = len(itens(pg)); visor = pg.evaluate("()=>{const v=(%s)();document.querySelector('.disparo').click();return v}" % LUZ); f = espera_itens(pg, n0 + 1)
         claro = pg.evaluate("async i=>{const b=await createImageBitmap(await(await fetch('/media/'+i+'/mini')).blob()),c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(b,0,0,32,32);const p=x.getImageData(0,0,32,32).data;let s=0;for(let i=0;i<p.length;i+=4)s+=p[i]+p[i+1]+p[i+2];return s/3072}", f[0]["id"])
-        ver("a foto sai com a luz do visor", abs(claro - pg.evaluate(LUZ)) < 14, (claro, pg.evaluate(LUZ)))
+        ver("a foto sai com a luz do visor", abs(claro - visor) < 6, (claro, visor))
         pg.evaluate("i=>fetch('/api/media/delete',{method:'POST',headers:{'X-WM':'1','Content-Type':'application/json'},body:JSON.stringify({ids:[i]})})", f[0]["id"])
         puxa(120, 380); puxa(120, 380)
         ver("nao passa de -3", pg.evaluate(EV) == -3, pg.evaluate(EV))
@@ -237,6 +261,31 @@ try:
         ver("ajustes guardados na conta", pr["caption"] == "praia com a vó" and pr["mix"] == .4, str(pr))
         pg.click(".fechar"); pg.wait_for_selector("dialog", state="detached", timeout=6000)
         ver("folha fecha", True)
+
+        # revelacoes de fantasia: o folheto sai da prensa (com titulo), a folha e batida linha por linha
+        apaga = "i=>fetch('/api/media/delete',{method:'POST',headers:{'X-WM':'1','Content-Type':'application/json'},body:JSON.stringify({ids:[i]})})"
+        CABE = "async()=>{const i=document.querySelector('.banho img'),m=i.getAnimations()[0];m.pause();m.currentTime=900;await i.decode();const a=i.getBoundingClientRect(),b=document.querySelector('.banho').getBoundingClientRect();return [a.top>=b.top-1&&a.bottom<=b.bottom+1&&a.left>=b.left-1&&a.right<=b.right+1,a.width/a.height,i.naturalWidth/i.naturalHeight]}"
+        for cid, tipo in (("cordel", "prensa"), ("datilografa", "digita")):
+            ir(pg, "#/camera/" + cid); camera_pronta(pg, cid)
+            if cid == "cordel":
+                pg.click(".regular"); pg.wait_for_timeout(600); pg.fill(".folha .campo input", "A chegada do gato valente no sertão")
+                pg.wait_for_timeout(600); pg.screenshot(path=SAIDA / "25-ajustes-cordel.png"); pg.click(".fechar"); pg.wait_for_selector("dialog", state="detached", timeout=6000)
+            n0 = len(itens(pg)); pg.click(".disparo"); pg.wait_for_selector(".banho." + tipo, timeout=15000)
+            q = pg.evaluate(CABE)      # congela a revelacao no meio, mede e fotografa, depois deixa seguir
+            pg.screenshot(path=SAIDA / ("25-%s.png" % tipo))
+            pg.evaluate("document.querySelector('.banho img').getAnimations()[0].play()")
+            ver(cid + ": a foto aparece inteira na revelacao", q[0] and abs(q[1] - q[2]) < .01, q)
+            pg.wait_for_selector(".banho", state="detached", timeout=9000); f = espera_itens(pg, n0 + 1)
+            ver(cid + ": revela e guarda", len(f) == n0 + 1 and f[0]["camera"] == cid, f[:1])
+            if cid == "cordel":
+                ver("cordel: o titulo entra na foto guardada", f[0]["width"] / f[0]["height"] < esperado["cordel"] - .03, (f[0]["width"], f[0]["height"]))
+                (SAIDA / "foto-cordel-titulo.jpg").write_bytes(pg.request.get(U + "/media/%s/file" % f[0]["id"]).body())
+            pg.evaluate(apaga, f[0]["id"])
+        ir(pg, "#/camera/astigmatica"); camera_pronta(pg, "astigmatica"); pg.click(".regular"); pg.wait_for_timeout(600)
+        pg.locator(".folha input[type=range]").nth(1).fill("50"); pg.wait_for_timeout(900)
+        pr = pg.evaluate("fetch('/api/state').then(r=>r.json()).then(r=>r.user.prefs.cameras.astigmatica)")
+        ver("astigmatica: girar os raios fica guardado, em graus", pr["angle"] == .5 and "90°" in pg.inner_text(".folha"), (pr, pg.inner_text(".folha")))
+        pg.screenshot(path=SAIDA / "25-ajustes-astigmatica.png"); pg.click(".fechar"); pg.wait_for_selector("dialog", state="detached", timeout=6000)
 
         # ir direto de uma camera para outra encerra a revelacao da anterior
         ir(pg, "#/camera/lambe"); camera_pronta(pg, "lambe"); antes = len(itens(pg)); pg.click(".disparo"); pg.wait_for_selector(".banho")
@@ -369,7 +418,7 @@ try:
             q = pagina(b, w, h, t, storage_state=est); q.goto(U); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(700); q.screenshot(path=SAIDA / ("50-%s-mesa.png" % nome))
             for cid in CAMS:
                 ir(q, "#/camera/" + cid); camera_pronta(q, cid); q.wait_for_timeout(300); ver(nome + " " + cid, vaza(q) == [], vaza(q))
-                if cid in ("solara", "fitacam", "festa", "estudio", "lambe", "cassete"):
+                if cid in ("solara", "fitacam", "festa", "estudio", "lambe", "cassete", "cartucho", "astigmatica", "cordel", "datilografa"):
                     q.screenshot(path=SAIDA / ("51-%s-%s.png" % (nome, cid)))
             q.context.close()
 

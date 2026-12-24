@@ -1,10 +1,10 @@
 /* Filtros: um programa WebGL por camera, no aparelho. O mesmo codigo desenha o visor, a foto grande e o video,
    entao o que se ve e o que sai. Medidas de grao, linha e borrao sao fracoes da imagem, nunca pixels da tela. */
-import { PALETAS } from './cameras.js';
+import { DEZESSEIS, paletasDe } from './cameras.js';
 
 const VERT = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
 const BASE = `precision highp float;varying vec2 v;
-uniform sampler2D uTex,uSobre,uMem;uniform float uTemMem;uniform vec2 uRes;uniform vec4 uCorte;uniform float uT,uMix,uGrao,uSem,uTemSobre,uEv;uniform vec3 uPal[4];
+uniform sampler2D uTex,uSobre,uMem,uExtra;uniform float uTemMem;uniform vec2 uRes;uniform vec4 uCorte;uniform float uT,uMix,uGrao,uSem,uTemSobre,uEv;uniform vec3 uPal[4];
 float asp(){return uRes.x/uRes.y;}
 vec3 am(vec2 p){vec3 c=texture2D(uTex,uCorte.xy+clamp(p,.001,.999)*uCorte.zw).rgb;if(uEv==1.)return c;c*=uEv;
  return uEv>1.?mix(c,1.-.22*exp(-(c-.78)/.22),step(.78,c)):c;}
@@ -112,9 +112,53 @@ const REV = {
     if(uTemMem>.5){vec3 m=texture2D(uMem,vec2(p.x,uTemMem>1.5?p.y:1.-p.y)).rgb;float k=smoothstep(.46,.84,luz(m));c=max(c,m*mix(vec3(.62),vec3(.968,.945,.93),k));}
     return c*mix(.78,1.,vin(p,.38,.86));}
    vec3 gr(vec2 p){float q=floor(uT*30.);vec2 g=vec2(floor(p.x*300.),floor(p.y*480.));return (vec3(h(g+q))-.5)*.13;}`,
+  cartucho: `uniform vec3 uCores[16];float ba(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}
+   vec3 rev(vec2 p){vec2 g=vec2(128.),i=floor(p*g),u=1./g;vec3 c=vec3(0.);for(int y=0;y<3;y++)for(int x=0;x<3;x++)c+=am((i+(vec2(x,y)+.5)/3.)*u);c/=9.;
+    float l=luz(c);c=clamp(mix(vec3(l),c,1.2+.6*uMix),0.,1.);c=(c-.5)*mix(.85,1.45,uMix)+.5;c+=(ba(.5*i)*.25+ba(i)-.47)*.4*uGrao;
+    float m=9.;vec3 r=c;for(int k=0;k<16;k++){vec3 q=uCores[k],e=q-c;float t=dot(e*e,vec3(.3,.5,.2));if(t<m){m=t;r=q;}}return r;}`,
+  astigmatica: `vec3 rev(vec2 p){vec3 c=am(p);vec3 s=texture2D(uExtra,vec2(p.x,1.-p.y)).rgb;s=1.-exp(-s*1.35);float lc=luz(c);c=mix(vec3(lc),c,1.06)*.96;
+    vec3 b=bor(p,.018);c+=b*smoothstep(.5,1.,luz(b))*.16;return c+s*(1.-.55*clamp(c,0.,1.));}
+   vec3 gr(vec2 p){return vec3(grao(p,520.,floor(uT*18.)))*.17*(1.05-luz(am(p)));}`,
+  cordel: `float l4(vec2 p,float e){vec2 q=vec2(e/asp(),e);return luz(am(p+q)+am(p-q)+am(p+q*vec2(1,-1))+am(p-q*vec2(1,-1)))*.25;}
+   vec3 rev(vec2 p){vec2 q=p*vec2(asp(),1.);p+=(vec2(ru(q*40.),ru(q*40.+9.))-.5)*.004;float e=.0045,l=l4(p,.004)*.6+luz(am(p))*.4;l=clamp(l+(.5-uMix)*.36,0.,1.);
+    float m=length(vec2(l4(p+vec2(e/asp(),0.),.0025)-l4(p-vec2(e/asp(),0.),.0025),l4(p+vec2(0.,e),.0025)-l4(p-vec2(0.,e),.0025)));
+    float an=.5+floor(ru(q*4.+uSem*9.)*3.)*.6,li=abs(fract((q.x*cos(an)+q.y*sin(an))*52.+ru(q*24.)*.55)-.5)*2.,t=mix(.05,.95,smoothstep(.12,.72,l));
+    float k=smoothstep(-.12,.12,li-t);k=max(k,1.-smoothstep(.12,.2,l));k*=1.-smoothstep(.66,.74,l);k=max(k,smoothstep(.12,.21,m));k*=.92+.08*ru(q*160.);k*=1.-.5*step(.93,ru(q*300.));
+    return mix(uPal[0]*(.985+.03*ru(q*260.)),uPal[1],k);}`,
+  datilografa: `uniform vec2 uCel;
+   vec3 rev(vec2 p){vec2 g=p*uCel,i=floor(g),f=fract(g),c0=(i+.5)/uCel,u=.27/uCel;vec3 c=(am(c0+u)+am(c0-u)+am(c0+u*vec2(1,-1))+am(c0-u*vec2(1,-1)))*.25;
+    float l=luz(c);l+=(l-luz(bor(c0,.035)))*.9;l=clamp((l-.5)*1.3+.53,0.,1.);float k=clamp(floor(pow(1.-l,.92)*31.+.5+(h(i)-.5)*.35),0.,31.);
+    vec2 bo=min(i,uCel-1.-i);if(bo.x<2.||bo.y<1.)k=0.;f=(f-.5)*1.04+.5+(vec2(h(i+5.),h(i+8.))-.5)*vec2(.12,.1);float den=step(0.,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
+    float t=texture2D(uExtra,(vec2(mod(k,8.),floor(k/8.))+clamp(f,.02,.98))/vec2(8.,4.)).r*den;vec2 q=p*vec2(asp(),1.);
+    float fo=mix(.62,1.,uMix)*(1.-uGrao*(.55*h(i+13.)+.3*ru(q*180.)));float ve=step(c.g*1.75,c.r)*step(c.b*1.5,c.r)*step(.26,c.r);
+    vec3 pa=vec3(.957,.925,.855)*(.985+.025*ru(q*240.));return mix(pa,mix(vec3(.085,.075,.095),vec3(.7,.13,.1),ve),clamp(t*fo*1.15,0.,1.));}`,
 };
 const FIM_PIX = 'void main(){vec4 s=sob(v);gl_FragColor=vec4(mix(rev(v),s.rgb,s.a),1.);}';
 const FIM_FITA = 'void main(){vec4 s=sob(v);vec3 o=mix(am(v),s.rgb,s.a);gl_FragColor=vec4(clamp(mix(o,rev(v),uMix)+gr(v)*uGrao,0.,1.),1.);}';
+
+/* filtros que desenham a imagem inteira de novo (nada da foto limpa por baixo): uMix vira contraste, tinta, forca... */
+const INTEIROS = ['pixelito', 'cartucho', 'cordel', 'datilografa'];
+/* Astigmatica: 1) separa as luzes que se destacam do entorno, em tamanho pequeno; 2) estica cada uma em 4 direcoes,
+   3 passadas curtas por direcao (7 leituras cada, alcance 7 x 7 x 7); 3) o filtro so soma o resultado. */
+const LUZES = `float anel(float r){vec2 q=vec2(r/asp(),r);float m=0.;for(int i=0;i<8;i++){float a=float(i)*.785398;m=max(m,luz(am(v+q*vec2(cos(a),sin(a)))));}return m;}
+void main(){vec2 u=vec2(.0012/asp(),.0012);vec3 c=(am(v+u)+am(v-u)+am(v+u*vec2(1,-1))+am(v-u*vec2(1,-1)))*.25;float m=max(c.r,max(c.g,c.b));
+ float l=luz(c),s=smoothstep(.74,.97,m)*max(smoothstep(.14,.42,l-anel(.04)),smoothstep(.2,.5,l-anel(.095)));vec3 a=bor(v,.012);a/=max(.05,max(a.r,max(a.g,a.b)));gl_FragColor=vec4(mix(c,a*m,.85)*s,1.);}`;
+const RAIO = `precision highp float;varying vec2 v;uniform sampler2D uTex;uniform vec2 uPasso;uniform float uCai,uGanho;
+void main(){vec2 p=vec2(v.x,1.-v.y);vec3 s=texture2D(uTex,p).rgb;float f=1.;for(int i=1;i<4;i++){f*=uCai;s+=(texture2D(uTex,p+uPasso*float(i)).rgb+texture2D(uTex,p-uPasso*float(i)).rgb)*f;}gl_FragColor=vec4(s*uGanho,1.);}`;
+/* Datilografa: folha com 32 sinais do mais vazio ao mais cheio, medidos de verdade. Refeita quando muda o tamanho da letra. */
+const SINAIS = [' ', '.', ',', "'", '-', ':', ';', '^', '!', '/', '=', '+', '?', '(', 'i', 'l', 'c', 'r', 't', 'v', 's', 'x', 'z', 'o', 'u', 'n', 'e', 'a', 'J', 'L', 'T', 'Y', 'k', 'w', 'h', 'd', 'm', 'g', 'b', 'p', 'C', 'F', 'V', 'X', 'U', 'Z', 'O', 'S', 'A', 'K', 'H', 'D', 'E', 'N', 'G', 'R', 'Q', 'B', '&', '%', 'W', 'M', '@', '#', 'NX', 'HI', 'MW', 'BM', 'W#', 'HMX', 'NMW#'];
+let ordem = null;
+function folhaDeLetras(w, h) {
+  const cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently: true });
+  const bate = (t, cx, cy, a, b) => { x.font = `${b * 0.86}px Maquina,"Courier New",monospace`; for (const l of t) { const g = Math.min(1, (a * 0.98) / x.measureText(l).width); x.save(); x.translate(cx, cy); x.scale(g, 1); x.fillText(l, 0, 0); x.restore(); } };
+  const prepara = (a, b) => { cv.width = a; cv.height = b; x.fillStyle = '#000'; x.fillRect(0, 0, a, b); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; };
+  if (!ordem || ordem.fonte !== document.fonts.check('20px Maquina')) {
+    const d = SINAIS.map((t) => { prepara(24, 40); bate(t, 12, 22, 24, 40); const p = x.getImageData(0, 0, 24, 40).data; let s = 0; for (let i = 0; i < p.length; i += 4) s += p[i]; return [t, s / 960 / 255]; }).sort((a, b) => a[1] - b[1]);
+    const max = d[d.length - 1][1]; ordem = Array.from({ length: 32 }, (_, i) => d.reduce((m, q) => (Math.abs(q[1] - (max * i) / 31) < Math.abs(m[1] - (max * i) / 31) ? q : m))[0]); ordem.fonte = document.fonts.check('20px Maquina');
+  }
+  prepara(w * 8, h * 4); ordem.forEach((t, i) => bate(t, (i % 8 + 0.5) * w, (Math.floor(i / 8) + 0.55) * h, w, h));
+  return cv;
+}
 
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
 
@@ -132,16 +176,17 @@ export class Laboratorio {
     if (!gl) throw new Error('Este navegador não consegue desenhar os filtros (WebGL desligado).');
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    this.meia = (gl.getExtension('OES_texture_half_float') && gl.getExtension('OES_texture_half_float_linear') && gl.getExtension('EXT_color_buffer_half_float')) ? 0x8D61 : 0;
+    const tex = this.novaTex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       for (const [k, x] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
       return t; };
-    this.tex = tex(); this.sobre = tex(); this.mem = tex(); this.sobreV = -1; this.temMem = '';
+    this.tex = tex(); this.sobre = tex(); this.mem = tex(); this.extra = tex(); this.letras = ''; this.alvos = null; this.sobreV = -1; this.temMem = '';
   }
 
   programa(id) {
     if (this.prog[id]) return this.prog[id];
     const gl = this.gl, p = gl.createProgram();
-    const fonte = BASE + REV[id] + (id === 'pixelito' ? FIM_PIX : id === 'fitacam' ? FIM_FITA : FIM);
+    const fonte = id === 'raio' ? RAIO : id === 'luzes' ? BASE + LUZES : BASE + REV[id] + (INTEIROS.includes(id) ? FIM_PIX : id === 'fitacam' ? FIM_FITA : FIM);
     for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, fonte]]) {
       const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x);
       if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error('Filtro ' + id + ': ' + gl.getShaderInfoLog(x));
@@ -149,8 +194,37 @@ export class Laboratorio {
     }
     gl.linkProgram(p);
     const u = {};
-    for (const k of ['uTex', 'uSobre', 'uRes', 'uCorte', 'uT', 'uMix', 'uGrao', 'uSem', 'uTemSobre', 'uPal', 'uMem', 'uTemMem', 'uEv']) u[k] = gl.getUniformLocation(p, k);
+    for (const k of ['uTex', 'uSobre', 'uRes', 'uCorte', 'uT', 'uMix', 'uGrao', 'uSem', 'uTemSobre', 'uPal', 'uMem', 'uTemMem', 'uEv', 'uExtra', 'uCores', 'uCel', 'uPasso', 'uCai', 'uGanho']) u[k] = gl.getUniformLocation(p, k);
     return (this.prog[id] = { p, u, a: gl.getAttribLocation(p, 'a') });
+  }
+
+  /* as luzes da cena esticadas em estrelas, numa imagem pequena que o filtro soma por cima (textura 3) */
+  estrelas(o, usa) {
+    const gl = this.gl, H = 540, W = Math.min(960, Math.round((H * o.w) / o.h));
+    if (!this.alvos || this.alvos.W !== W) {
+      for (const q of this.alvos || []) { gl.deleteTexture(q.t); gl.deleteFramebuffer(q.f); }
+      gl.activeTexture(gl.TEXTURE3);
+      const cria = (tipo) => Object.assign([0, 1, 2, 3].map(() => { const t = this.novaTex(), f = gl.createFramebuffer(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, tipo, null); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f }; }), { W });
+      this.alvos = cria(this.meia || gl.UNSIGNED_BYTE);
+      if (this.meia && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { this.meia = 0; this.alvos = cria(gl.UNSIGNED_BYTE); }
+    }
+    const [luz, a, b, soma] = this.alvos, tira = () => { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); };
+    tira(); gl.bindFramebuffer(gl.FRAMEBUFFER, luz.f); usa('luzes', W, H); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, soma.f); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    const { p, u, a: at } = this.programa('raio'), T = 0.35 + 1.3 * (o.mix ?? 0.6);
+    gl.useProgram(p); gl.viewport(0, 0, W, H); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0); gl.uniform1i(u.uTex, 3);
+    /* astigmatismo: um eixo bem mais comprido que os outros. pisca = cintilar leve */
+    [[0, 1, 1], [90, 0.55, 0.8], [45, 0.3, 0.55], [135, 0.3, 0.55]].forEach(([g, comp, forca], e) => {
+      const an = ((o.angle ?? 0.13) * 180 + g) * Math.PI / 180, dx = (Math.cos(an) * 1.5) / W, dy = (Math.sin(an) * 1.5) / H, pisca = 1 + 0.07 * Math.sin(o.t * (5 + e) + e * 2);
+      const cai = Math.exp(-1 / (46 * T * comp));                                              // quanto a luz perde por passo
+      [[luz, a, 1], [a, b, 7], [b, soma, 49]].forEach(([de, para, k], i) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, para.f); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, de.t);
+        gl.uniform2f(u.uPasso, dx * k, dy * k); gl.uniform1f(u.uCai, cai ** k); gl.uniform1f(u.uGanho, i === 2 ? forca * pisca : 1);
+        if (i === 2) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }
+        gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
+      });
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, soma.t);
   }
 
   /* fonte: video/imagem/canvas; sw, sh: tamanho dela. o: { camera, w, h, espelho, zoom, t, semente, mix, grain, palette, sobre, sobreV, memoria, ev }
@@ -161,10 +235,6 @@ export class Laboratorio {
     if (this.perdido || gl.isContextLost() || !sw || !sh) return false;
     const c = this.canvas;
     if (c.width !== o.w || c.height !== o.h) { c.width = o.w; c.height = o.h; }
-    gl.viewport(0, 0, o.w, o.h);
-    const { p, u, a } = this.programa(o.camera);
-    gl.useProgram(p);
-    gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, fonte);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.sobre);
@@ -179,14 +249,27 @@ export class Laboratorio {
     /* corte central no formato da camera, com zoom digital */
     const alvo = o.w / o.h, tem = sw / sh, z = Math.max(1, o.zoom || 1);
     let cw = tem > alvo ? alvo / tem : 1, ch = tem > alvo ? 1 : tem / alvo; cw /= z; ch /= z;
-    const x0 = (1 - cw) / 2, y0 = (1 - ch) / 2;
-    gl.uniform4f(u.uCorte, o.espelho ? x0 + cw : x0, y0, o.espelho ? -cw : cw, ch);
-    gl.uniform1i(u.uTex, 0); gl.uniform1i(u.uSobre, 1); gl.uniform1i(u.uMem, 2); gl.uniform1f(u.uTemMem, tm); gl.uniform2f(u.uRes, o.w, o.h);
-    gl.uniform1f(u.uT, o.t % 600); gl.uniform1f(u.uMix, o.mix ?? 1); gl.uniform1f(u.uGrao, o.grain ?? 0.5); gl.uniform1f(u.uSem, o.semente ?? 0.5);
-    gl.uniform1f(u.uTemSobre, o.sobre ? 1 : 0); gl.uniform1f(u.uEv, Math.abs(o.ev || 0) < 0.004 ? 1 : 2 ** (o.ev / 2.2));
-    if (u.uPal) gl.uniform3fv(u.uPal, PALETAS[o.palette || 0].cores.flatMap(hex));
+    const corte = [o.espelho ? (1 + cw) / 2 : (1 - cw) / 2, (1 - ch) / 2, o.espelho ? -cw : cw, ch];
+    const cel = [Math.round((alvo * (alvo >= 1 ? 46 : 64)) / 0.6), alvo >= 1 ? 46 : 64];       // colunas e linhas da Datilografa
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.extra);
+    if (o.camera === 'datilografa') {
+      const lw = Math.min(72, Math.ceil(o.w / cel[0])), lh = Math.min(120, Math.ceil(o.h / cel[1])), k = lw + 'x' + lh + document.fonts.check('20px Maquina');
+      if (this.letras !== k) { this.letras = k; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, folhaDeLetras(lw, lh)); }
+    }
+    const usa = (id, w, h) => {
+      const { p, u, a } = this.programa(id);
+      gl.useProgram(p); gl.viewport(0, 0, w, h); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform4f(u.uCorte, ...corte); gl.uniform2f(u.uRes, w, h); gl.uniform1i(u.uTex, 0); gl.uniform1i(u.uSobre, 1); gl.uniform1i(u.uMem, 2); gl.uniform1i(u.uExtra, 3); gl.uniform1f(u.uTemMem, tm);
+      gl.uniform1f(u.uT, o.t % 600); gl.uniform1f(u.uMix, o.mix ?? 1); gl.uniform1f(u.uGrao, o.grain ?? 0.5); gl.uniform1f(u.uSem, o.semente ?? 0.5);
+      gl.uniform1f(u.uTemSobre, o.sobre ? 1 : 0); gl.uniform1f(u.uEv, Math.abs(o.ev || 0) < 0.004 ? 1 : 2 ** (o.ev / 2.2));
+      if (u.uPal) gl.uniform3fv(u.uPal, (paletasDe(o.camera)[o.palette || 0] || paletasDe(o.camera)[0]).cores.flatMap(hex));
+      if (u.uCores) gl.uniform3fv(u.uCores, DEZESSEIS.flatMap(hex));
+      if (u.uCel) gl.uniform2f(u.uCel, ...cel);
+    };
+    if (o.camera === 'astigmatica') this.estrelas(o, usa);
+    usa(o.camera, o.w, o.h);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (o.memoria === true) { gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, o.w, o.h, 0); this.temMem = o.camera + o.w + 'x' + o.h; } else this.temMem = '';
+    if (o.memoria === true) { gl.activeTexture(gl.TEXTURE2); gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, o.w, o.h, 0); this.temMem = o.camera + o.w + 'x' + o.h; } else this.temMem = '';
     return true;
   }
 }
@@ -241,6 +324,27 @@ export function letreiro(cv, camera, est) {
   return true;
 }
 
+/* folheto de cordel: papel na mesma cor da gravura, titulo em tipo de madeira, moldura e dentes de tinta */
+export function folheto(foto, titulo, [papel_, tinta]) {
+  const { width: w, height: h } = foto, u = Math.min(w, h), m = Math.round(u * 0.075), pe = Math.round(u * 0.1), c = document.createElement('canvas'), x = c.getContext('2d');
+  const f = (z) => { x.font = `${z}px Madeira,Rockwell,serif`; }, larg = w * 0.98, linhas = []; let t = u * 0.125;
+  const ts = titulo.toLocaleUpperCase('pt-BR');
+  if (ts) {                                    // uma ou duas linhas, na maior letra que couber
+    f(100); const inteiro = x.measureText(ts).width, ps = ts.split(/\s+/);
+    let melhor = [ts], mz = (larg / inteiro) * 100;
+    for (let i = 1; i < ps.length; i++) { const a = ps.slice(0, i).join(' '), b = ps.slice(i).join(' '), z = (larg / Math.max(x.measureText(a).width, x.measureText(b).width)) * 100; if (z > mz * 1.25) { mz = z; melhor = [a, b]; } }
+    linhas.push(...melhor); t = Math.min(t, mz);
+  }
+  const th = linhas.length ? Math.round(linhas.length * t * 1.08 + u * 0.045) : 0;
+  c.width = w + 2 * m; c.height = m + th + h + pe; x.fillStyle = papel_; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = x.strokeStyle = tinta; x.textAlign = 'center'; x.textBaseline = 'middle'; f(t);
+  linhas.forEach((l, i) => x.fillText(l, c.width / 2, m + u * 0.005 + (i + 0.5) * t * 1.08));
+  x.drawImage(foto, m, m + th); x.lineWidth = u * 0.007; x.strokeRect(m, m + th, w, h);
+  x.lineWidth = u * 0.009; x.strokeRect(m * 0.38, m * 0.38, c.width - m * 0.76, c.height - m * 0.76); x.lineWidth = u * 0.003; x.strokeRect(m * 0.6, m * 0.6, c.width - m * 1.2, c.height - m * 1.2);
+  const n = Math.round(w / (u * 0.045)), d = w / n, y = m + th + h + pe * 0.52;
+  x.beginPath(); for (let i = 0; i < n; i++) { x.moveTo(m + i * d, y); x.lineTo(m + (i + 0.5) * d, y - pe * 0.3); x.lineTo(m + (i + 1) * d, y); } x.fill();
+  return c;
+}
 /* retrato de praca: margem de papel e, se houver, a dedicatoria embaixo */
 export function retrato(foto, legenda) {
   const { width: w, height: h } = foto, u = Math.min(w, h), m = Math.round(u * 0.06), pe = legenda ? Math.round(u * 0.15) : m, c = document.createElement('canvas');

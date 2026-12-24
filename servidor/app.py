@@ -29,7 +29,7 @@ ID_RE = re.compile(r"^[0-9a-f]{20}$")
 CAMERAS = {"solara": "Solara-35", "nocta": "Nocta-M", "festa": "Festa-27", "instanta": "Instanta-70",
            "ciberlux": "Ciberlux-3.2", "fitacam": "Fitacam-88", "bobina": "Bobina-8", "pixelito": "Pixelito-4",
            "lambe": "Lambe-lambe-21", "lunar": "Lunar-69", "ferrotipo": "Ferrotipo-56", "fecula": "Fecula-07", "disquete": "Disquete-97",
-           "cassete": "Cassete-87", "estudio": "Estudio-74"}
+           "cassete": "Cassete-87", "estudio": "Estudio-74", "cartucho": "Cartucho-16", "astigmatica": "Astigmatica", "cordel": "Cordel", "datilografa": "Datilografa"}
 THEMES = ("macadamia", "branco", "preto")
 GB = 1024 ** 3
 MAX_FOTO = 40 * 1024 * 1024
@@ -317,7 +317,7 @@ def create_app(config=None):
                 if cid not in CAMERAS or not isinstance(v, dict):
                     abort(400, "Câmera inválida.")
                 limpo = {}
-                for campo in ("mix", "grain"):
+                for campo in ("mix", "grain", "angle"):
                     if isinstance(v.get(campo), (int, float)) and not isinstance(v[campo], bool):
                         limpo[campo] = round(min(1, max(0, float(v[campo]))), 3)
                 if "date" in v:

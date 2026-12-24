@@ -20,6 +20,9 @@ const flash = (x, y, w, h, r = 6) => ret(x, y, w, h, r, '#d9dde2') + ret(x + 4, 
   + Array.from({ length: Math.floor((w - 14) / 7) }, (_, i) => ret(x + 8 + i * 7, y + 7, 2, h - 14, 1, '#dfe4ea')).join('');
 const parafuso = (x, y, f = '#00000030') => cir(x, y, 4.5, f) + ret(x - 3, y - 0.7, 6, 1.4, 0.7, '#00000055', `transform="rotate(35 ${n(x)} ${n(y)})"`);
 
+/* as 16 cores do Cartucho (as mesmas do filtro) */
+export const DEZESSEIS = ['#0d0b1a', '#2b2452', '#6b2a5c', '#0f6b54', '#a3542e', '#5c5966', '#bfc1c8', '#fff5e6', '#f0335c', '#ff991f', '#ffe04a', '#2ed65c', '#33a6ff', '#8577a8', '#ff82ab', '#ffcfa1'];
+
 /* ---------------------------------------------------------------- frentes (mesa) */
 const frentes = {
   solara: () => ret(128, 74, 34, 14, 5, '#a9acb0') + ret(262, 76, 40, 16, 5, '#b9bcc0') + cir(105, 84, 11, '#c9533a')
@@ -133,6 +136,33 @@ const frentes = {
     + ret(60, 120, 22, 84, 8, '#4b4640') + ret(318, 120, 22, 84, 8, '#4b4640') + cir(71, 140, 6, '#d9772f') + cir(329, 140, 6, '#d9772f')
     + ret(128, 104, 144, 144, 14, '#3a3632') + ret(136, 112, 128, 128, 10, '#26231f') + lente(200, 176, 58, { anel: '#4b4640', anel2: '#5f5951', vidro: '#4f3f70' })
     + cir(104, 126, 15, '#fffaf0') + txt(104, 132.5, 19, '2', '#3a3632', 'font-weight="800" text-anchor="middle"') + txt(286, 131, 11, '74', '#8a3a2a', 'font-weight="800"'),
+  /* daqui para baixo: cameras de fantasia. O corpo e inventado, o padrao de arte e o mesmo */
+  cartucho: () => ret(132, 276, 136, 24, 4, '#d9a23a') + Array.from({ length: 11 }, (_, i) => ret(138 + i * 11.6, 280, 6, 20, 1, '#a87420')).join('')
+    + ret(84, 52, 232, 230, 18, '#2f2860') + ret(84, 52, 232, 40, 18, '#413886') + ret(84, 262, 232, 20, 10, '#201a46')
+    + Array.from({ length: 5 }, (_, i) => ret(110, 62 + i * 6, 180, 2.6, 1.3, '#2f2860')).join('') + ret(100, 98, 200, 160, 10, '#fff4e6')
+    + DEZESSEIS.map((c, i) => `<rect x="${108 + (i % 8) * 23}" y="${218 + Math.floor(i / 8) * 17}" width="23" height="17" fill="${c}" shape-rendering="crispEdges"/>`).join('')
+    + txt(110, 118, 14, 'CARTUCHO', '#2f2860', 'font-weight="800" letter-spacing=".6"') + txt(290, 118, 14, '16', '#f0335c', 'font-weight="800" text-anchor="end"')
+    + lente(200, 166, 44, { anel: '#f0335c', anel2: '#2f2860', vidro: '#33a6ff' }),
+
+  astigmatica: () => { const raio = (x, y, r, f, g = 0) => `<g transform="translate(${x} ${y}) rotate(${g})">` + [0, 45, 90, 135].map((a, i) => { const k = i % 2 ? r * 0.45 : r; return cam(`M${n(-k)} 0L0 ${n(-r * 0.07)}L${n(k)} 0L0 ${n(r * 0.07)}Z`, f, `transform="rotate(${a})"`); }).join('') + '</g>';
+    return [[112, 96, 88, 64], [148, 74, 132, 38], [188, 64, 184, 24], [228, 64, 234, 25], [264, 76, 282, 42], [296, 98, 322, 70]].map(([a, b, c, d]) => cam(`M${a - 8 + (200 - a) * 0.06} ${b + 12}L${c} ${d}L${a + 8 + (200 - a) * 0.06} ${b + 7}Z`, '#1c2350')).join('')
+      + ret(132, 282, 136, 18, 9, '#141a3e') + cam('M34 184Q112 74 200 74T366 184Q288 292 200 292T34 184Z', '#2b3575') + cam('M34 184Q112 74 200 74T366 184Q288 104 200 104T34 184Z', '#3c4896')
+      + cam('M70 184Q128 114 200 114T330 184Q272 254 200 254T70 184Z', '#f7f3ea') + cam('M70 184Q128 114 200 114T330 184Q272 128 200 128T70 184Z', '#ddd7c8')
+      + lente(200, 184, 62, { anel: '#f3b33d', anel2: '#c97f2a', vidro: '#2f6f7d' }) + raio(181, 164, 40, '#fff', 18) + raio(330, 104, 24, '#ffe08a', 8) + raio(74, 122, 16, '#ffe08a', 20); },
+
+  cordel: () => { const folheto = (x, y, g, c, d) => `<g transform="rotate(${g} ${x + 26} ${y + 40})">` + ret(x, y, 52, 78, 2, c) + ret(x + 5, y + 6, 42, 9, 1, '#231d1a') + d + '</g>';
+    const sol = Array.from({ length: 18 }, (_, i) => cam('M200 136L193.5 157H206.5Z', '#f0c987', `transform="rotate(${i * 20} 200 206)"`)).join('');
+    return folheto(104, 58, -8, '#f2a0a8', cam('M118 124L130 96L142 124Z', '#231d1a')) + folheto(174, 48, 2, '#f3cf6b', cir(200, 86, 11, '#231d1a')) + folheto(244, 58, 9, '#9ccfae', cam('M256 118Q270 84 284 118Z', '#231d1a'))
+      + ret(62, 112, 276, 188, 10, '#8a4f2a') + ret(62, 112, 276, 16, 8, '#a5653a') + ret(62, 284, 276, 16, 8, '#6b3a1d') + ret(78, 134, 244, 144, 4, '#231d1a')
+      + [0, 1, 2, 3, 8, 9, 10, 11].map((i) => cam(`M${82 + i * 20} 274l9 -11l9 11Z`, '#f0c987')).join('') + Array.from({ length: 4 }, (_, i) => cam(`M${86} ${148 + i * 27}l11 9l-11 9Z`, '#f0c987') + cam(`M${314} ${148 + i * 27}l-11 9l11 9Z`, '#f0c987')).join('')
+      + sol + lente(200, 206, 50, { anel: '#f0c987', anel2: '#3a2e26', vidro: '#7a4a2c' }); },
+
+  datilografa: () => { const T = (x, y) => cir(x, y + 1.6, 9.2, '#1b1c20') + cir(x, y, 8.6, '#f4ecd9') + cir(x, y, 6.4, '#2a2c30');
+    return ret(128, 34, 144, 96, 3, '#fbf7ec') + [0, 1, 2, 3, 4].map((i) => ret(142, 48 + i * 12, [104, 88, 112, 70, 96][i], 3.4, 1.7, i === 2 ? '#c4473a' : '#8d8a84')).join('')
+      + ret(66, 106, 268, 24, 12, '#2a2c30') + ret(52, 100, 20, 36, 7, '#4a4d54') + ret(328, 100, 20, 36, 7, '#4a4d54') + ret(120, 104, 160, 6, 3, '#4a4d54') + cir(320, 92, 6, '#d9b25a')
+      + cam('M92 126H308L330 226H70Z', '#7fb8a4') + cam('M92 126H308L311 140H89Z', '#9bcdbb') + cam('M70 226H330L346 288Q348 300 336 300H64Q52 300 54 288Z', '#5f9a87') + cam('M56 280H344L346 288Q348 300 336 300H64Q52 300 54 288Z', '#4c8070')
+      + [0, 1, 2].map((l) => Array.from({ length: 10 - l }, (_, i) => T(200 - (9 - l) * 12.6 + i * 25.2, 236 + l * 18)).join('')).join('')
+      + txt(98, 154, 10, 'Datilógrafa', '#1f3a32', 'font-weight="700" font-style="italic"') + lente(200, 176, 44, { anel: '#2a2c30', anel2: '#4a4d54', vidro: '#8a4a3a' }); },
 };
 
 /* ---------------------------------------------------------------- costas (visao da camera)
@@ -239,11 +269,40 @@ const corpos = {
     const yf = L.deitado ? H - 34 : H - L.base - 6;
     return ret(0, 0, W, H, 0, '#e3d6bd') + ret(0, 0, W, topo, 0, '#f1e8d5') + ret(0, topo - 3, W, 3, 0, '#c7b797') + (s || L.deitado ? ret(0, yf - 24, W, 8, 0, '#d9772f') + ret(0, yf - 14, W, 8, 0, '#c2502f') + ret(0, yf - 4, W, 8, 0, '#8a3a2a') : '') + p
       + moldura(v, 16, 13, '#4b4640') + moldura(v, 10, 11, '#1d1a17') + placa(L, 'ESTÚDIO 74', '#4b4640', 'font-weight="800" letter-spacing="2"', 14); },
+  cartucho: (L) => { const { W, H, visor: v, topo, sobra: s } = L; let d = '';
+    if (s && s.h > 48) { const t = Math.min(26, (W - 60) / 8, (s.h - 14) / 2), x = (W - t * 8) / 2, y = s.y + s.h / 2 - t;
+      d = ret(x - 6, y - 6, t * 8 + 12, t * 2 + 12, 8, '#fff4e6') + DEZESSEIS.map((c, i) => `<rect x="${n(x + (i % 8) * t)}" y="${n(y + Math.floor(i / 8) * t)}" width="${n(t)}" height="${n(t)}" fill="${c}" shape-rendering="crispEdges"/>`).join(''); }
+    return ret(0, 0, W, H, 0, '#2f2860') + ret(0, 0, W, topo, 0, '#413886') + [0, 1, 2].map((i) => ret(0, topo - 14 + i * 5, W, 2, 0, '#2f2860')).join('')
+      + (L.deitado ? '' : ret(0, H - 14, W, 14, 0, '#a87420') + Array.from({ length: Math.ceil(W / 18) }, (_, i) => ret(i * 18 + 3, H - 14, 12, 14, 0, '#d9a23a')).join('')) + d
+      + moldura(v, 14, 12, '#201a46') + moldura(v, 5, 4, '#f0335c') + moldura(v, 2, 2, '#0d0b1a') + placa({ ...L, nome: { x: L.nome.x, y: L.nome.y - 3 } }, 'CARTUCHO 16', '#fff4e6', 'font-weight="800" letter-spacing="1.4"', 16); },
+
+  astigmatica: (L) => { const { W, H, visor: v, topo } = L;
+    const raio = (x, y, r, g) => `<g transform="translate(${n(x)} ${n(y)}) rotate(${g})">` + [0, 45, 90, 135].map((a, i) => { const k = i % 2 ? r * 0.45 : r; return cam(`M${n(-k)} 0L0 ${n(-r * 0.08)}L${n(k)} 0L0 ${n(r * 0.08)}Z`, '#ffe08a', `transform="rotate(${a})"`); }).join('') + '</g>';
+    /* estrela grande so onde aparece inteira: longe dos botoes e do visor */
+    const livre = (x, y, r) => x > r && x < W - r && y > topo + r && y < H - 14 - r && !(x > v.x - 13 - r && x < v.x + v.w + 13 + r && y > v.y - 13 - r && y < v.y + v.h + 13 + r)
+      && !Object.entries(L.pos).some(([k, [a, b]]) => Math.abs(x - a) < (k === 'modo' ? 82 : k === 'disparo' ? 48 : 34) + r && Math.abs(y - b) < (k === 'disparo' ? 48 : 34) + r);
+    const ceu = Array.from({ length: 90 }, (_, i) => { const x = (i * 61.8 + 23) % W, y = topo + 10 + ((i * 137.5) % Math.max(1, H - topo - 20)), g = i % 6 === 0 && livre(x, y, 11 + (i % 5) * 2.5); if (!g && i > 45) return ''; return g ? raio(x, y, 11 + (i % 5) * 2.5, (i * 17) % 45) : cir(x, y, 1 + (i % 3) * 0.5, '#aeb8ee'); }).join('');
+    return ret(0, 0, W, H, 0, '#1c2350') + ret(0, 0, W, topo, 0, '#2b3575') + ret(0, topo - 3, W, 3, 0, '#3c4896') + (L.deitado ? '' : ret(0, H - 14, W, 14, 0, '#141a3e')) + ceu
+      + moldura(v, 13, 16, '#3c4896') + moldura(v, 9, 12, '#0c1130') + placa(L, 'Astigmática', '#ffe7ad', 'font-weight="600" font-style="italic"', 18); },
+
+  cordel: (L) => { const { W, H, visor: v, topo } = L; const p = Math.max(12, W / Math.round(W / 22));
+    const dentes = (y, s) => Array.from({ length: Math.ceil(W / p) }, (_, i) => cam(`M${n(i * p)} ${n(y)}l${n(p / 2)} ${n(s * p * 0.55)}l${n(p / 2)} ${n(-s * p * 0.55)}Z`, '#231d1a')).join('');
+    const veio = Array.from({ length: Math.ceil(H / 34) }, (_, i) => cam(`M0 ${topo + 40 + i * 34}Q${n(W * 0.25)} ${topo + 30 + i * 34 + (i % 3) * 6} ${n(W * 0.5)} ${topo + 40 + i * 34}T${W} ${topo + 38 + i * 34}`, 'none', 'stroke="#7c4524" stroke-width="2"')).join('');
+    return ret(0, 0, W, H, 0, '#8a4f2a') + veio + ret(0, 0, W, topo, 0, '#f0c987') + ret(0, topo - 5, W, 5, 0, '#231d1a') + dentes(topo, 1)
+      + (L.deitado ? '' : ret(0, H - 16, W, 16, 0, '#231d1a') + dentes(H - 16, -1)) + moldura(v, 13, 6, '#231d1a') + moldura(v, 9, 4, '#f0c987') + moldura(v, 5, 3, '#231d1a')
+      + txt(L.nome.x, L.nome.y + 1, 21, 'CORDEL', '#231d1a', 'text-anchor="middle" style="font-family:Madeira,serif" letter-spacing="1"'); },
+
+  datilografa: (L) => { const { W, H, visor: v, topo } = L;
+    const y = v.y + v.h + 6;
+    return ret(0, 0, W, H, 0, '#7fb8a4') + ret(0, 0, W, topo, 0, '#9bcdbb') + ret(0, topo - 4, W, 4, 0, '#5f9a87') + (L.deitado ? '' : ret(0, H - 14, W, 14, 0, '#4c8070'))
+      + (L.deitado ? '' : ret(0, y, 16, 34, 5, '#4a4d54') + ret(W - 16, y, 16, 34, 5, '#4a4d54') + ret(8, y + 5, W - 16, 24, 10, '#2a2c30') + ret(26, y + 9, W - 52, 4, 2, '#4a4d54'))
+      + moldura(v, 11, 6, '#2a2c30') + moldura(v, 6, 3, '#fbf7ec') + txt(L.nome.x, L.nome.y + 2, 19, 'Datilógrafa', '#1f3a32', 'text-anchor="middle" style="font-family:Maquina,monospace"'); },
 };
 
 /* ---------------------------------------------------------------- ficha de cada uma
    formato: [em pe, deitado] (largura / altura). foto/video = lado maior em pixels. ajustes = o que aparece em "Ajustes da camera".
-   quadros = quadros por segundo (padrao 30). memoria = o filtro usa o quadro anterior. revela = mostra o negativo antes do retrato.
+   quadros = quadros por segundo (padrao 30). memoria = o filtro usa o quadro anterior. revela = como a foto aparece antes de ir para o canto (negativo, prensa, digita).
+   pixel = tamanho exato em pixels, para os quadradinhos sairem inteiros. rotulos/exemplo = nomes dos ajustes. paletas = cores proprias.
    pele: cores dos botoes na visao da camera. */
 export const CAMERAS = [
   { id: 'solara', nome: 'Solara 35', epoca: 'Filme colorido, anos 70', texto: 'Dourado de fim de tarde, grão fino e uma ou outra entrada de luz.',
@@ -268,10 +327,10 @@ export const CAMERAS = [
     formato: [4 / 3, 4 / 3], foto: 1600, video: 960, ajustes: ['mix', 'grain'], padrao: { mix: 1, grain: 0.6 },
     pele: { botao: '#25282a', icone: '#eef1e6', disparo: '#c9533a', anel: '#25282a', texto: '#eef1e6', topo: '#22301f' } },
   { id: 'pixelito', nome: 'Pixelito 4', epoca: 'Portátil de bolso, anos 90', texto: 'Quatro tons, pontinhos grandes e nada mais.',
-    formato: [8 / 7, 8 / 7], foto: 1280, video: 1024, ajustes: ['palette', 'mix'], padrao: { mix: 0.5, palette: 0 },
+    formato: [8 / 7, 8 / 7], foto: 1280, video: 1024, pixel: { video: [1024, 896], foto: [1280, 1120] }, ajustes: ['palette', 'mix'], rotulos: { mix: 'Contraste' }, padrao: { mix: 0.5, palette: 0 },
     pele: { botao: '#2c3a3a', icone: '#eafaf6', disparo: '#e8703f', anel: '#2c3a3a', texto: '#eafaf6', topo: '#0f3f3b' } },
   { id: 'lambe', nome: 'Lambe-lambe 21', epoca: 'Retrato de praça, anos 20', texto: 'A foto nasce em negativo e vira retrato dentro do caixote.',
-    formato: [3 / 4, 4 / 3], foto: 2048, video: 1280, revela: true, ajustes: ['mix', 'grain', 'caption'], padrao: { mix: 1, grain: 0.4, caption: '' },
+    formato: [3 / 4, 4 / 3], foto: 2048, video: 1280, revela: 'negativo', ajustes: ['mix', 'grain', 'caption'], exemplo: 'lembrança da praça', padrao: { mix: 1, grain: 0.4, caption: '' },
     pele: { botao: '#4a321d', icone: '#f6e6c4', disparo: '#d9b25a', anel: '#4a321d', texto: '#2f1d0e', topo: '#f6e6c4' } },
   { id: 'lunar', nome: 'Lunar 69', epoca: 'Câmera de astronauta, anos 60', texto: 'Quadrada, preto profundo e a grade de cruzes finas.',
     formato: [1, 1], foto: 2048, video: 1080, ajustes: ['mix', 'grain'], padrao: { mix: 1, grain: 0.35 },
@@ -291,6 +350,19 @@ export const CAMERAS = [
   { id: 'estudio', nome: 'Estúdio 74', epoca: 'Câmera de TV, anos 70', texto: 'Luz forte deixa rastro quando se mexe. Brilha no vídeo.',
     formato: [4 / 3, 4 / 3], foto: 1440, video: 960, memoria: true, ajustes: ['mix', 'grain'], padrao: { mix: 1, grain: 0.4 },
     pele: { botao: '#3a3632', icone: '#f1e8d5', disparo: '#e0473e', anel: '#3a3632', texto: '#3a3632', topo: '#4b4640' } },
+  { id: 'cartucho', nome: 'Cartucho 16', epoca: 'Console que nunca existiu', texto: 'O mundo em 128 por 128 quadradinhos e só 16 cores.',
+    formato: [1, 1], foto: 1280, video: 1024, pixel: { video: [1024, 1024], foto: [1280, 1280] }, ajustes: ['mix', 'grain'], rotulos: { mix: 'Contraste', grain: 'Pontilhado' }, padrao: { mix: 0.5, grain: 0.5 },
+    pele: { botao: '#f0335c', icone: '#fff4e6', disparo: '#ffe04a', anel: '#0d0b1a', texto: '#fff4e6', topo: '#fff4e6' } },
+  { id: 'astigmatica', nome: 'Astigmática', epoca: 'Olho que vê estrelas', texto: 'Toda luz vira estrela de raios compridos. Procure lâmpadas à noite.',
+    formato: [3 / 4, 4 / 3], foto: 2048, video: 1280, ajustes: ['mix', 'angle', 'grain'], rotulos: { mix: 'Tamanho dos raios', angle: 'Girar os raios' }, padrao: { mix: 0.6, angle: 0.13, grain: 0.3 },
+    pele: { botao: '#3c4896', icone: '#fff', disparo: '#ffe08a', anel: '#0c1130', texto: '#fff', topo: '#ffe7ad' } },
+  { id: 'cordel', nome: 'Cordel', epoca: 'Xilogravura de feira', texto: 'Tinta preta no papel colorido. Dê um título e a foto vira folheto.',
+    formato: [3 / 4, 4 / 3], foto: 1800, video: 1280, revela: 'prensa', ajustes: ['caption', 'palette', 'mix'], rotulos: { mix: 'Peso da tinta', caption: 'Título do folheto' }, exemplo: 'a chegada do verão', padrao: { mix: 0.5, palette: 0, caption: '' },
+    paletas: [['Areia', '#f0c987'], ['Rosa', '#f2a0a8'], ['Verde', '#9ccfae'], ['Azul', '#9cc3dd']].map(([nome, c]) => ({ nome, cores: [c, '#17120f', '#17120f', c] })),
+    pele: { botao: '#231d1a', icone: '#f0c987', disparo: '#c4473a', anel: '#231d1a', texto: '#f0c987', topo: '#231d1a' } },
+  { id: 'datilografa', nome: 'Datilógrafa', epoca: 'Máquina de escrever com lente', texto: 'A foto sai batida à máquina, com fita preta e vermelha.',
+    formato: [3 / 4, 4 / 3], foto: 2048, video: 1280, quadros: 12, revela: 'digita', ajustes: ['mix', 'grain'], rotulos: { mix: 'Força da batida', grain: 'Fita gasta' }, padrao: { mix: 0.6, grain: 0.4 },
+    pele: { botao: '#2a2c30', icone: '#f4ecd9', disparo: '#c4473a', anel: '#2a2c30', texto: '#1f3a32', topo: '#1f3a32' } },
 ].map((c) => ({ ...c, frente: `<svg viewBox="0 0 400 320" aria-hidden="true" focusable="false">${frentes[c.id]()}</svg>`, corpo: corpos[c.id] }));
 
 export const PALETAS = [
@@ -299,5 +371,6 @@ export const PALETAS = [
   { nome: 'Âmbar', cores: ['#2a1206', '#85421a', '#d98c3a', '#ffe3ad'] },
   { nome: 'Macadâmia', cores: ['#2f1d12', '#8a5a34', '#cfa77a', '#fbf1de'] },
 ];
+export const paletasDe = (id) => CAMERAS.find((c) => c.id === id)?.paletas || PALETAS;
 export const porId = (id) => CAMERAS.find((c) => c.id === id);
 export { parafuso };

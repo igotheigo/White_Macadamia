@@ -6,10 +6,10 @@ Dados em `/data`: `macadamia.db`, `secret.key`, `midia/<id da conta>/<id>.jpg|mp
 **servidor/static/js/**
 - `app.js` - liga as telas (rotas `#/mesa`, `#/camera/ID`, `#/fotos`, `#/fotos/ID`, `#/ajustes`, `#/contas`) e o véu preto entre mesa e câmera
 - `nucleo.js` - pedidos ao servidor, molas, avisos, folhas (painéis), ícones, temas
-- `cameras.js` - as 15 câmeras: ficha, desenho da frente (mesa) e do corpo (visão da câmera), paletas
-- `filtros.js` - um programa WebGL por câmera, data/REC/cruzes por cima, papel da Instanta e do Lambe-lambe, memória do quadro anterior (rastro do Estúdio)
+- `cameras.js` - as 19 câmeras: ficha, desenho da frente (mesa) e do corpo (visão da câmera), paletas
+- `filtros.js` - um programa WebGL por câmera, data/REC/cruzes por cima, papel da Instanta e do Lambe-lambe, folheto do Cordel (`folheto`), estrelas da Astigmática (`LUZES`, `RAIO`, `estrelas`), folha de letras da Datilógrafa (`folhaDeLetras`), memória do quadro anterior (rastro do Estúdio)
 - `mesa.js` - a mesa que desliza
-- `camera.js` - EV (`montarDial`, `evAparelho`), revelação do Lambe-lambe (`banho`), som do disquete, visor, botões, foto, vídeo, temporizador, flash, zoom, tela cheia, ajustes da câmera
+- `camera.js` - EV (`montarDial`, `evAparelho`), revelações (`mostrar`: negativo, prensa, digita), som do disquete, visor, botões, foto, vídeo, temporizador, flash, zoom, tela cheia, ajustes da câmera
 - `envio.js` - fila de fotos no aparelho, vídeo em pedaços, cópia para o celular
 - `galeria.js` - grade e visor de foto
 - `ajustes.js` - entrar, ajustes, contas
@@ -18,6 +18,6 @@ Dados em `/data`: `macadamia.db`, `secret.key`, `midia/<id da conta>/<id>.jpg|mp
 
 **instalacao/** - `instalar.sh` (o que roda na VM), `make_block.py` (gera `macadamia-bloco.txt` e confere as regras), `fixar_versao.py` (fixa commit e sha256), `tests/`
 
-Câmera nova: desenho da frente, corpo e ficha em `cameras.js`, filtro em `filtros.js`, id e nome de arquivo em `CAMERAS` do `app.py`, e a lista `CAMS` do `test_tela.py`. Opções da ficha: `quadros` (quadros por segundo), `memoria` (usa o quadro anterior), `revela` (negativo antes do retrato).
+Câmera nova: desenho da frente, corpo e ficha em `cameras.js`, filtro em `filtros.js`, id e nome de arquivo em `CAMERAS` do `app.py`, e a lista `CAMS` do `test_tela.py`. Opções da ficha: `quadros` (quadros por segundo), `memoria` (usa o quadro anterior), `revela` (`negativo`, `prensa` ou `digita`), `pixel` (tamanho fixo de foto e vídeo), `rotulos` (nome dos ajustes), `paletas`. Filtro que desenha em pontos inteiros entra também em `INTEIROS`.
 
 Publicar versão: commit do código, `python instalacao/fixar_versao.py`, `python instalacao/make_block.py`, testes do instalador, commit e push.

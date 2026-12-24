@@ -47,3 +47,14 @@ Também pedido: a foto vai para o celular (baixa sozinha; dá para desligar nos 
 - O EV volta a zero ao abrir uma câmera, para ninguém fotografar escuro sem querer no dia seguinte.
 - Pedidos ao aparelho (luz do flash e EV) agora vão juntos: um pedido novo apagava o anterior.
 - NÃO verificado em celular real: a parte do EV feita pelo próprio aparelho (testada com câmera simulada que obedece e que ignora).
+
+### 24/12/2026 - versão 4: quatro câmeras de fantasia
+- Pedido do Igor: ideias fantasiosas. Das 15 mostradas (`white-macadamia/IDEIAS-FANTASIOSAS.md`, no projeto do Claude) ele aprovou 1, 2, 3 e 8: Cartucho 16, Astigmática (nome dele), Cordel e Datilógrafa. São 19 no total.
+- Cartucho 16: 128x128, 16 cores próprias (não são as do PICO-8), ajuste de contraste e pontilhado.
+- Astigmática: só ponto de luz com entorno escuro vira estrela, para o céu claro de dia não virar neblina. Ajustes: tamanho e giro dos raios (0 a 180 graus).
+- Cordel: quatro papéis (areia, rosa, verde, azul), peso da tinta e título do folheto. O título e a moldura entram só na foto; o vídeo sai sem.
+- Datilógrafa: 12 quadros por segundo; a densidade de cada letra é medida na hora, com a letra de máquina que vem junto.
+- Revelações novas: prensa (Cordel) e folha batida linha por linha (Datilógrafa). O toque pula.
+- Corrigido: na revelação, foto mais alta que o visor aparecia cortada embaixo (a guardada sempre esteve inteira).
+- O teste "a foto sai com a luz do visor" comparava momentos diferentes de um cenário que anda e falhava às vezes. Agora lê o visor no instante do disparo, com margem menor (6 em vez de 14).
+- NÃO verificado em celular real: nada das versões 1 a 4 rodou ainda na VM nem no Moto G56. Atenção à fluidez da Astigmática (é a mais pesada) e testar com lâmpadas à noite.

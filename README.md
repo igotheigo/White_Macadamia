@@ -1,6 +1,6 @@
 # White Macadamia
 
-Câmeras antigas em cima de uma mesa. A pessoa desliza a mesa, toca numa câmera, a tela escurece e volta já no visor dela, com o filtro ao vivo. Tira foto ou grava vídeo; tudo vai para a galeria privada dela no servidor e também para o celular.
+Câmeras antigas (e algumas inventadas) em cima de uma mesa. A pessoa desliza a mesa, toca numa câmera, a tela escurece e volta já no visor dela, com o filtro ao vivo. Tira foto ou grava vídeo; tudo vai para a galeria privada dela no servidor e também para o celular.
 
 | Câmera | Época | Visual |
 |---|---|---|
@@ -19,10 +19,14 @@ Câmeras antigas em cima de uma mesa. A pessoa desliza a mesa, toca numa câmera
 | Disquete 97 | Digital de disquete, anos 90 | 640x480, blocos de compressão, som de disquete |
 | Cassete 87 | Filmadora de brinquedo, anos 80 | 120x90 em preto e branco, 15 quadros por segundo |
 | Estúdio 74 | Câmera de TV, anos 70 | Luz forte deixa rastro de cometa, cores desalinhadas |
+| Cartucho 16 | Inventada: câmera de videogame | 128x128 pontos, 16 cores próprias |
+| Astigmática | Inventada: olho que vê estrelas | Cada ponto de luz vira estrela de raios compridos; dá para girar os raios |
+| Cordel | Inventada: xilogravura | Preto entalhado em papel colorido, com título de folheto |
+| Datilógrafa | Inventada: máquina de escrever | A foto é feita de letras, com fita preta e vermelha |
 
 Todas têm controle de exposição (**EV**, de −3 a +3), temporizador, flash, zoom com os dedos e tela cheia.
 
-As câmeras são desenhos originais, inspirados em cada época. Nenhuma marca é usada.
+As câmeras são desenhos originais, inspirados em cada época. Nenhuma marca é usada. As letras em `servidor/static/fontes/` são livres e trazem a licença ao lado.
 
 - **Instalar ou atualizar na VM:** colar `instalacao/macadamia-bloco.txt` no terminal.
 - **Como o código é dividido:** `ESTRUTURA.md`. **Decisões e andamento:** `DIARIO-DE-TRABALHO.md`. **Regras:** `CLAUDE.md`. **Estilo visual:** `APPLE.md`.

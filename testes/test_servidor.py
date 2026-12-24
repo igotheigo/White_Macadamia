@@ -167,8 +167,8 @@ ver("disco quase cheio recusa", j(ana, "post", "/api/photos?camera=solara", data
 ap.config["FOLGA"] = 0
 
 # preferencias
-r = j(ana, "patch", "/api/me/prefs", json={"theme": "preto", "save_phone": True, "cameras": {"instanta": {"mix": 3, "grain": .25, "date": 1, "caption": "x" * 99, "lixo": 1}}}).json
-ver("preferencias limpas", r["theme"] == "preto" and r["cameras"]["instanta"] == {"mix": 1, "grain": .25, "date": True, "caption": "x" * 40}, str(r))
+r = j(ana, "patch", "/api/me/prefs", json={"theme": "preto", "save_phone": True, "cameras": {"instanta": {"mix": 3, "angle": .5, "grain": .25, "date": 1, "caption": "x" * 99, "lixo": 1}}}).json
+ver("preferencias limpas", r["theme"] == "preto" and r["cameras"]["instanta"] == {"mix": 1, "angle": .5, "grain": .25, "date": True, "caption": "x" * 40}, str(r))
 ver("tema invalido", j(ana, "patch", "/api/me/prefs", json={"theme": "roxo"}).status_code == 400)
 
 # senhas e contas
