@@ -4,9 +4,10 @@ import { PALETAS } from './cameras.js';
 
 const VERT = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
 const BASE = `precision highp float;varying vec2 v;
-uniform sampler2D uTex,uSobre,uMem;uniform float uTemMem;uniform vec2 uRes;uniform vec4 uCorte;uniform float uT,uMix,uGrao,uSem,uTemSobre;uniform vec3 uPal[4];
+uniform sampler2D uTex,uSobre,uMem;uniform float uTemMem;uniform vec2 uRes;uniform vec4 uCorte;uniform float uT,uMix,uGrao,uSem,uTemSobre,uEv;uniform vec3 uPal[4];
 float asp(){return uRes.x/uRes.y;}
-vec3 am(vec2 p){return texture2D(uTex,uCorte.xy+clamp(p,.001,.999)*uCorte.zw).rgb;}
+vec3 am(vec2 p){vec3 c=texture2D(uTex,uCorte.xy+clamp(p,.001,.999)*uCorte.zw).rgb;if(uEv==1.)return c;c*=uEv;
+ return uEv>1.?mix(c,1.-.22*exp(-(c-.78)/.22),step(.78,c)):c;}
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float ru(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float luz(vec3 c){return dot(c,vec3(.299,.587,.114));}
@@ -148,11 +149,12 @@ export class Laboratorio {
     }
     gl.linkProgram(p);
     const u = {};
-    for (const k of ['uTex', 'uSobre', 'uRes', 'uCorte', 'uT', 'uMix', 'uGrao', 'uSem', 'uTemSobre', 'uPal', 'uMem', 'uTemMem']) u[k] = gl.getUniformLocation(p, k);
+    for (const k of ['uTex', 'uSobre', 'uRes', 'uCorte', 'uT', 'uMix', 'uGrao', 'uSem', 'uTemSobre', 'uPal', 'uMem', 'uTemMem', 'uEv']) u[k] = gl.getUniformLocation(p, k);
     return (this.prog[id] = { p, u, a: gl.getAttribLocation(p, 'a') });
   }
 
-  /* fonte: video/imagem/canvas; sw, sh: tamanho dela. o: { camera, w, h, espelho, zoom, t, semente, mix, grain, palette, sobre, sobreV, memoria }
+  /* fonte: video/imagem/canvas; sw, sh: tamanho dela. o: { camera, w, h, espelho, zoom, t, semente, mix, grain, palette, sobre, sobreV, memoria, ev }
+     ev: pontos de luz a mais ou a menos (0 = como veio), aplicados antes do filtro
      memoria: true = usa o proprio quadro anterior; um canvas = usa a imagem dele (a foto herda o rastro do visor) */
   revelar(fonte, sw, sh, o) {
     const gl = this.gl;
@@ -181,7 +183,7 @@ export class Laboratorio {
     gl.uniform4f(u.uCorte, o.espelho ? x0 + cw : x0, y0, o.espelho ? -cw : cw, ch);
     gl.uniform1i(u.uTex, 0); gl.uniform1i(u.uSobre, 1); gl.uniform1i(u.uMem, 2); gl.uniform1f(u.uTemMem, tm); gl.uniform2f(u.uRes, o.w, o.h);
     gl.uniform1f(u.uT, o.t % 600); gl.uniform1f(u.uMix, o.mix ?? 1); gl.uniform1f(u.uGrao, o.grain ?? 0.5); gl.uniform1f(u.uSem, o.semente ?? 0.5);
-    gl.uniform1f(u.uTemSobre, o.sobre ? 1 : 0);
+    gl.uniform1f(u.uTemSobre, o.sobre ? 1 : 0); gl.uniform1f(u.uEv, Math.abs(o.ev || 0) < 0.004 ? 1 : 2 ** (o.ev / 2.2));
     if (u.uPal) gl.uniform3fv(u.uPal, PALETAS[o.palette || 0].cores.flatMap(hex));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (o.memoria === true) { gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, o.w, o.h, 0); this.temMem = o.camera + o.w + 'x' + o.h; } else this.temMem = '';

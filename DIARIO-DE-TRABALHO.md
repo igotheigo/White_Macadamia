@@ -39,3 +39,11 @@ Também pedido: a foto vai para o celular (baixa sozinha; dá para desligar nos 
 - O vídeo do Lambe-lambe sai sem a margem de papel, como o da Instanta.
 - Corrigido: ir direto de uma câmera para outra deixava a revelação da anterior aberta.
 - A versão 1 não chegou a ser instalada; o bloco novo já instala tudo.
+
+### 24/12/2026 - versão 3: controle de EV em todas as câmeras
+- Pedido do Igor: controlador de iluminação (EV) em todas. Botão "EV" ao lado da tela cheia; abre uma régua de -3 a +3 dentro do visor, em passos de 1/3. Arrasta, solta e encaixa; tocar no número volta a zero. Funciona também gravando.
+- A luz entra ANTES do filtro (como mais ou menos luz no filme), então cada câmera reage do jeito dela. Visor, foto e vídeo iguais.
+- Se o aparelho souber compensar a exposição, ao soltar a régua a câmera de verdade assume (recupera céu estourado) e o filtro devolve a parte dele em ~0,3 s. Se o aparelho aceitar o pedido e não mudar nada, o serviço percebe e volta para o filtro. Gravando, só o filtro mexe.
+- O EV volta a zero ao abrir uma câmera, para ninguém fotografar escuro sem querer no dia seguinte.
+- Pedidos ao aparelho (luz do flash e EV) agora vão juntos: um pedido novo apagava o anterior.
+- NÃO verificado em celular real: a parte do EV feita pelo próprio aparelho (testada com câmera simulada que obedece e que ignora).

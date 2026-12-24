@@ -1,19 +1,21 @@
 /* A visao da camera: o corpo desenhado em volta do visor, os botoes, a foto e o video. */
-import { $, Mola, S, aviso, api, duracao, el, elastico, espera, esc, folha, guardarPrefs, ic, prefs, reduz } from './nucleo.js';
+import { $, Mola, Rastro, S, aviso, api, duracao, el, elastico, espera, esc, folha, guardarPrefs, ic, prefs, projeta, reduz } from './nucleo.js';
 import { CAMERAS, PALETAS, porId } from './cameras.js';
 import { Laboratorio, letreiro, papel, retrato } from './filtros.js';
 import { EnvioVideo, fotoNova } from './envio.js';
 
 const par = (v) => Math.max(2, Math.round(v / 2) * 2);
+const EV_MAX = 3, EV_PASSO = 1 / 3, EV_PX = 48;          // EV_PX = pixels da regua por ponto de luz
+const evTexto = (v) => { const r = Math.round(v * 10) / 10; return r ? (r > 0 ? '+' : '\u2212') + String(Math.abs(r)).replace('.', ',') : '0'; };
 const MIMES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4D0028,mp4a.40.2', 'video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=h264,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
 
 export class Camera {
   constructor(raiz) {
     this.raiz = raiz;
     raiz.innerHTML = `<div class="corpo"></div>
-      <div class="visor"><canvas class="imagem"></canvas><div class="lamina"></div><div class="conta" aria-live="assertive"></div><div class="zoom"></div><div class="recado"></div></div>
+      <div class="visor"><canvas class="imagem"></canvas><div class="lamina"></div><div class="conta" aria-live="assertive"></div><div class="zoom"></div><div class="dial" role="slider" tabindex="0" aria-label="Exposição (EV)" aria-valuemin="-3" aria-valuemax="3" hidden><button type="button" class="valor" tabindex="-1"></button><div class="escala"></div><i class="agulha"></i></div><div class="recado"></div></div>
       <button type="button" class="b sair" aria-label="Voltar para a mesa">${ic('volta')}</button><button type="button" class="b regular" aria-label="Ajustes da câmera">${ic('ajustes')}</button>
-      <button type="button" class="b flash" aria-pressed="false"></button><button type="button" class="b timer"></button><button type="button" class="b cheia"></button>
+      <button type="button" class="b flash" aria-pressed="false"></button><button type="button" class="b timer"></button><button type="button" class="b ev" aria-expanded="false"></button><button type="button" class="b cheia"></button>
       <div class="modo" role="radiogroup" aria-label="Foto ou vídeo"><i></i><button type="button" role="radio" data-m="foto">Foto</button><button type="button" role="radio" data-m="video">Vídeo</button></div>
       <a class="b ultima" href="#/fotos" aria-label="Minhas fotos">${ic('fotos')}</a><button type="button" class="disparo" aria-label="Tirar foto"><i></i></button><button type="button" class="b virar" aria-label="Trocar entre câmera de trás e da frente">${ic('virar')}</button>
       <div class="rec" aria-live="off"><i></i><span>0:00</span></div><input type="file" accept="image/*" hidden><div class="sonda"></div>`;
@@ -29,6 +31,7 @@ export class Camera {
     this.q('.timer').onclick = () => { this.tempo = { 0: 3, 3: 10, 10: 0 }[this.tempo]; this.pintar(); };
     this.q('.cheia').onclick = () => { this.grande = !this.grande; this.pintar(); this.arrumar(true); };
     this.q('.virar').onclick = () => { this.lado = this.lado === 'user' ? 'environment' : 'user'; this.zoom = 1; this.q('.virar').classList.toggle('girado'); this.ligar(); };
+    this.ev = this.hw = this.hwE = 0; this.montarDial();
     raiz.querySelectorAll('.modo button').forEach((b) => { b.onclick = () => this.trocarModo(b.dataset.m); });
     const d = this.q('.disparo');
     d.onclick = () => this.disparar();
@@ -45,7 +48,7 @@ export class Camera {
   async abrir(id) {
     this.fechar();                               // veio direto de outra camera: encerra gravacao e revelacao dela
     this.c = porId(id); this.aberta = true; this.zoom = 1; this.escala = 1; this.novaSemente();
-    this.raiz.dataset.camera = id; this.ultT = 0;
+    this.raiz.dataset.camera = id; this.ultT = 0; this.mEv.pular(0); this.abrirDial(false);
     for (const [k, v] of Object.entries(this.c.pele)) this.raiz.style.setProperty('--' + k, v);
     this.canvas.style.imageRendering = id === 'pixelito' ? 'pixelated' : '';
     $('meta[name=theme-color]').content = getComputedStyle(this.raiz).getPropertyValue('--anel').trim() || '#000';
@@ -73,15 +76,16 @@ export class Camera {
       if (sobra > 54) L.sobra = { y: y + h + 22, h: sobra - 8 };
       const ya = H - base + 14 + 23, yb = ya + 23 + 18 + 42;
       L.faixa = L.sobra ? L.sobra.y + L.sobra.h / 2 : ya - 38;
-      const larg = Math.min(W, 520), x0 = (W - larg) / 2;
-      Object.assign(p, { sair: [30 + sl, st + 27], regular: [W - 30 - sr, st + 27], flash: [x0 + 42, ya], timer: [x0 + (temFlash ? 94 : 42), ya], modo: [Math.max(W / 2, x0 + (temFlash ? 94 : 42) + 97), ya], cheia: [x0 + larg - 42, ya], ultima: [x0 + larg * 0.18, yb], disparo: [W / 2, yb, 38], virar: [x0 + larg * 0.82, yb] });
+      const larg = Math.min(W, 520), x0 = (W - larg) / 2, a1 = larg < 350 ? 27 : larg < 400 ? 30 : 42, a2 = a1 + (larg < 400 ? 50 : 52);
+      this.raiz.classList.toggle('estreito', larg < 350);
+      Object.assign(p, { sair: [30 + sl, st + 27], regular: [W - 30 - sr, st + 27], flash: [x0 + a1, ya], timer: [x0 + (temFlash ? a2 : a1), ya], modo: [W / 2, ya], ev: [x0 + larg - a2, ya], cheia: [x0 + larg - a1, ya], ultima: [x0 + larg * 0.18, yb], disparo: [W / 2, yb, 38], virar: [x0 + larg * 0.82, yb] });
       L.nome = { x: W / 2, y: st + 33 }; L.base = base;
     } else {
       const topo = L.topo = 50 + st, ce = 84 + sl, cd = 172 + sr, ax = ce, ay = topo + 18, aw = W - ce - cd, ah = H - ay - 18 - sb;
       let w = aw, h = w / f; if (h > ah) { h = ah; w = h * f; }
       L.visor = { x: ax + (aw - w) / 2, y: ay + (ah - h) / 2, w, h };
       const xe = sl + 40, xd = W - sr - cd / 2 + sr / 2 + 4, meio = topo + (H - sb - topo) / 2, r = Math.min(38, (H - topo - 160) / 2 + 10);
-      Object.assign(p, { sair: [30 + sl, st + 25], regular: [W - 30 - sr, st + 25], flash: [xe, meio - 56], timer: [xe, meio - (temFlash ? 0 : 28)], cheia: [xe, meio + (temFlash ? 56 : 28)], modo: [xd, meio - r - 46], disparo: [xd, meio, r], ultima: [xd - 38, meio + r + 44], virar: [xd + 38, meio + r + 44] });
+      Object.assign(p, { sair: [30 + sl, st + 25], regular: [W - 30 - sr, st + 25], flash: [xe, meio - 81], timer: [xe, meio - (temFlash ? 27 : 54)], ev: [xe, meio + (temFlash ? 27 : 0)], cheia: [xe, meio + (temFlash ? 81 : 54)], modo: [xd, meio - r - 46], disparo: [xd, meio, r], ultima: [xd - 38, meio + r + 44], virar: [xd + 38, meio + r + 44] });
       L.nome = { x: ax + aw / 2, y: st + 31 }; L.base = 0;
     }
     L.disparo = { x: p.disparo[0], y: p.disparo[1], r: p.disparo[2] };
@@ -127,13 +131,13 @@ export class Camera {
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: this.lado }, width: { ideal: 1920 }, height: { ideal: 1440 }, frameRate: { ideal: 30 } } });
       if (vez !== this.vez || !this.aberta) { s.getTracks().forEach((t) => t.stop()); return; }
-      this.stream = s; this.faixa = s.getVideoTracks()[0];
+      this.stream = s; this.faixa = s.getVideoTracks()[0]; this.hw = this.hwE = 0; this.hwRuim = false;
       this.temLuz = !!this.faixa.getCapabilities?.().torch;
       this.faixa.onended = () => { if (this.stream === s && this.aberta) { this.parar(); this.recado('A câmera foi desligada pelo aparelho.'); } };
       this.video.srcObject = s; await this.video.play().catch(() => {});
       this.pintar();
       await new Promise((ok) => { const v = () => (vez !== this.vez || !this.aberta || (this.video.readyState >= 2 && this.video.videoWidth)) ? ok() : setTimeout(v, 30); v(); });
-      if (vez === this.vez && this.aberta) { this.rodar(); }
+      if (vez === this.vez && this.aberta) { this.rodar(); this.evAparelho(); }
     } catch (e) {
       if (vez !== this.vez || !this.aberta) return;
       this.recado({ NotAllowedError: 'O navegador bloqueou a câmera. Libere a permissão de câmera para este site e tente de novo.', NotFoundError: 'Não achei nenhuma câmera neste aparelho.', NotReadableError: 'Outro aplicativo está usando a câmera. Feche ele e tente de novo.' }[e.name] || 'Não consegui abrir a câmera.');
@@ -167,7 +171,7 @@ export class Camera {
   desenhar(t, forcar) {
     if (!this.lab || !this.L) return;
     if (this.c.quadros && !forcar && t - this.ultT < 1 / this.c.quadros - 0.008) return;      // brinquedo de fita: poucos quadros por segundo
-    this.ultT = t;
+    this.hwE += (this.hw - this.hwE) * (1 - Math.exp(-Math.min(0.5, Math.max(0, t - this.ultT)) / 0.16)); this.ultT = t;
     const c = this.c, v = this.L.visor, a = this.aj(), f = this.fixo ? this.fixo.w / this.fixo.h : c.formato[this.L.deitado ? 1 : 0];
     let w, h;
     if (this.fixo) ({ w, h } = this.fixo);
@@ -177,7 +181,7 @@ export class Camera {
     const est = { data: !!a.date, quando: agora, gravando: !!this.rec, seg }, chave = [c.id, w, h, a.date, agora.getMinutes(), this.rec ? Math.floor(seg) : ''].join();
     if (chave !== this.chave) { this.chave = chave; if (this.sobre.width !== w || this.sobre.height !== h) { this.sobre.width = w; this.sobre.height = h; } this.temSobre = letreiro(this.sobre, c.id, est); this.sobreV++; }
     try {
-      this.lab.revelar(this.video, this.video.videoWidth, this.video.videoHeight, { camera: c.id, w, h, espelho: this.lado === 'user', zoom: this.zoom, t, semente: this.semente, ...a, sobre: this.temSobre ? this.sobre : null, sobreV: this.sobreV, memoria: !!c.memoria });
+      this.lab.revelar(this.video, this.video.videoWidth, this.video.videoHeight, { camera: c.id, w, h, espelho: this.lado === 'user', zoom: this.zoom, t, semente: this.semente, ...a, sobre: this.temSobre ? this.sobre : null, sobreV: this.sobreV, memoria: !!c.memoria, ev: this.ev - this.hwE });
     } catch (e) { cancelAnimationFrame(this.raf); this.recado(e.message, false); }
     if (this.rec) this.q('.rec span').textContent = duracao(Math.floor(seg));
   }
@@ -187,11 +191,62 @@ export class Camera {
     const v = this.q('.visor'), d = new Map(); let base = null, some = 0;
     const poe = (z) => { this.zoom = Math.max(0.9, z < 1 ? 1 + elastico(z - 1, 0.3) : z > 6 ? 6 + elastico(z - 6, 1) : z); const q = this.q('.zoom'); q.textContent = Math.max(1, Math.min(6, this.zoom)).toFixed(1).replace('.', ',') + 'x'; q.classList.add('on'); clearTimeout(some); some = setTimeout(() => q.classList.remove('on'), 900); };
     const dist = () => { const [a, b] = [...d.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
-    v.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; v.setPointerCapture(e.pointerId); d.set(e.pointerId, [e.clientX, e.clientY]); if (d.size === 2) base = [dist(), this.zoom]; });
+    v.addEventListener('pointerdown', (e) => { if (e.target.closest('button,.dial')) return; v.setPointerCapture(e.pointerId); d.set(e.pointerId, [e.clientX, e.clientY]); if (d.size === 2) base = [dist(), this.zoom]; });
     v.addEventListener('pointermove', (e) => { if (!d.has(e.pointerId)) return; d.set(e.pointerId, [e.clientX, e.clientY]); if (d.size === 2 && base) poe((base[1] * dist()) / base[0]); });
     const fim = (e) => { d.delete(e.pointerId); if (base && d.size < 2) { base = null; const m = new Mola(this.zoom, (z) => { this.zoom = z; }); m.ir(Math.max(1, Math.min(6, this.zoom)), { resposta: 0.3 }); } };
     v.addEventListener('pointerup', fim); v.addEventListener('pointercancel', fim);
     v.addEventListener('wheel', (e) => { e.preventDefault(); poe(Math.max(1, Math.min(6, this.zoom * Math.exp(-e.deltaY * 0.002)))); }, { passive: false });
+  }
+
+  /* ---------------- EV: luz a mais ou a menos. Regua que corre sob uma agulha fixa, colada no dedo.
+     Na hora, quem clareia ou escurece e o filtro (instantaneo, igual em visor, foto e video). Ao soltar, se o aparelho
+     souber, a propria camera assume o ajuste (recupera ceu estourado de verdade) e o filtro devolve a parte dele aos poucos. */
+  montarDial() {
+    const d = this.dial = this.q('.dial'), esc = $('.escala', d);
+    esc.innerHTML = Array.from({ length: 19 }, (_, i) => { const v = i / 3 - 3, int = i % 3 === 0; return `<i class="${int ? 'int' : ''}" style="left:${v * EV_PX}px">${int ? `<b>${evTexto(v)}</b>` : ''}</i>`; }).join('');
+    this.mEv = new Mola(0, (x) => {
+      esc.style.transform = `translate3d(${-x * EV_PX}px,0,0)`;
+      const antes = this.ev, v = this.ev = Math.max(-EV_MAX, Math.min(EV_MAX, Math.abs(x) < 0.02 ? 0 : x));
+      if (antes && antes * v <= 0 && !d.hidden) navigator.vibrate?.(12);          // passou pelo zero
+      const t = evTexto(v); if (t !== this.evT) { this.evT = t; $('.valor', d).textContent = t; d.setAttribute('aria-valuenow', Math.round(v * 10) / 10); d.setAttribute('aria-valuetext', t); this.pintarEv(); }
+    });
+    this.mEv.fn(0);
+    const vai = (v, o) => this.mEv.ir(Math.max(-EV_MAX, Math.min(EV_MAX, Math.round(v / EV_PASSO) * EV_PASSO)), { resposta: 0.3, ...o }).then(() => this.evAparelho());
+    this.q('.ev').onclick = () => this.abrirDial(!this.dialOn);
+    $('.valor', d).onclick = () => vai(0);
+    let g = null;
+    d.addEventListener('pointerdown', (e) => { if (e.button || g) return; this.mEv.parar(); g = { id: e.pointerId, x: e.clientX, v: this.mEv.x, r: new Rastro(), pegou: false, zero: !!e.target.closest('.valor') }; g.r.poe(e.clientX); });
+    d.addEventListener('pointermove', (e) => { if (!g || e.pointerId !== g.id) return; g.r.poe(e.clientX);
+      if (!g.pegou) { if (Math.abs(e.clientX - g.x) < 5) return; g.pegou = true; g.x = e.clientX; d.setPointerCapture(e.pointerId); }
+      let x = g.v - (e.clientX - g.x) / EV_PX; if (Math.abs(x) > EV_MAX) x = Math.sign(x) * (EV_MAX + elastico(Math.abs(x) - EV_MAX, 1)); this.mEv.x = this.mEv.alvo = x; this.mEv.fn(x); });
+    const fim = (e) => { if (!g || e.pointerId !== g.id) return; const q = g; g = null; if (!q.pegou) { if (!q.zero) vai(this.mEv.x); return; } const v = -q.r.vel() / EV_PX; vai(this.mEv.x + projeta(v, 0.99), { v }); };
+    d.addEventListener('pointerup', fim); d.addEventListener('pointercancel', fim);
+    d.addEventListener('keydown', (e) => { const p = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (p) { e.preventDefault(); vai(this.mEv.alvo + p * EV_PASSO); } else if (e.key === 'Home' || e.key === '0') { e.preventDefault(); vai(0); } });
+  }
+  abrirDial(on) {
+    const d = this.dial; this.mDial ||= new Mola(1, (y) => { d.style.transform = `translateY(${y * 130}%)`; d.style.opacity = 1 - y; if (y >= 0.999 && !this.dialOn) d.hidden = true; });
+    this.dialOn = !!on; if (on) d.hidden = false;
+    this.q('.visor').classList.toggle('com-dial', !!on); this.q('.ev').setAttribute('aria-expanded', !!on);
+    if (this.aberta || on) this.mDial.ir(on ? 0 : 1, { resposta: 0.32 }); else this.mDial.pular(1);
+  }
+  pintarEv() { const b = this.q('.ev'), z = this.evT === '0'; b.innerHTML = z ? '<span>EV</span>' : `<span><small>EV</small>${this.evT}</span>`; b.setAttribute('aria-label', `Exposição, EV ${this.evT}`); b.classList.toggle('on', !z); }
+
+  /* tudo que se pede a camera do aparelho vai junto: um pedido novo apaga o anterior */
+  pedir(o) { const c = this.faixa?.getCapabilities?.() || {}; return this.faixa ? this.faixa.applyConstraints({ advanced: [{ ...(this.temLuz ? { torch: !!this.acesa } : {}), ...(c.exposureCompensation && !this.hwRuim ? { exposureCompensation: this.hw } : {}), ...o }] }) : Promise.resolve(); }
+  luz(on) { this.acesa = on; return this.pedir({ torch: on }).catch(() => {}); }
+  claridade() { const c = (this.medidor ||= Object.assign(document.createElement('canvas'), { width: 24, height: 18 })), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(this.video, 0, 0, 24, 18); const p = x.getImageData(0, 0, 24, 18).data; let s = 0; for (let i = 0; i < p.length; i += 4) s += p[i] + 2 * p[i + 1] + p[i + 2]; return s / p.length; }
+  async evAparelho() {
+    const f = this.faixa, c = f?.getCapabilities?.().exposureCompensation;
+    if (!c || !(c.max > c.min) || this.hwRuim || this.rec || !this.raf) return;
+    const p = c.step || EV_PASSO, alvo = Math.max(c.min, Math.min(c.max, Math.round(this.ev / p) * p)), de = this.hw;
+    if (Math.abs(alvo - de) < 0.01) return;
+    const antes = this.claridade();
+    try { await this.pedir({ exposureCompensation: alvo }); } catch { this.hwRuim = true; return; }
+    if (f !== this.faixa) return;
+    this.hw = alvo; await espera(900);
+    if (f !== this.faixa || this.hw !== alvo || Math.abs(alvo - de) < 0.6 || antes < 14 || antes > 232) return;
+    /* ha aparelho que aceita o pedido e nao muda nada: ai o filtro volta a fazer tudo */
+    if (Math.log2(Math.max(1, this.claridade()) / antes) * Math.sign(alvo - de) < 0.08) { this.hw = 0; this.pedir({ exposureCompensation: 0 }).catch(() => {}); this.hwRuim = true; }
   }
 
   /* ---------------- disparo */
@@ -210,17 +265,17 @@ export class Camera {
     this.ocupada = true;
     const luz = this.flash && this.temLuz, tela = this.flash && !this.temLuz && this.lado === 'user';
     try {
-      if (luz) { await this.faixa.applyConstraints({ advanced: [{ torch: true }] }).catch(() => {}); await espera(450); }
+      if (luz) { await this.luz(true); await espera(450); }
       if (tela) { this.raiz.classList.add('luz-tela'); await espera(380); }
       if (!this.video.videoWidth || !this.aberta) return;
       /* congela o quadro ja: quem mexe o celular depois do clique nao borra a foto */
       const w = this.video.videoWidth, h = this.video.videoHeight, q = document.createElement('canvas'); q.width = w; q.height = h; q.getContext('2d').drawImage(this.video, 0, 0);
       this.clique();
-      await this.foto(q, w, h, { espelho: this.lado === 'user', zoom: this.zoom });
+      await this.foto(q, w, h, { espelho: this.lado === 'user', zoom: this.zoom, ev: this.ev - this.hwE });
     } catch (e) { aviso('Não consegui tirar a foto. ' + (e.message || '')); }
-    finally { if (luz) this.faixa?.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); this.raiz.classList.remove('luz-tela'); this.ocupada = false; }
+    finally { if (luz) this.luz(false); this.raiz.classList.remove('luz-tela'); this.ocupada = false; }
   }
-  async foto(fonte, sw, sh, { espelho = false, zoom = 1, formato } = {}) {
+  async foto(fonte, sw, sh, { espelho = false, zoom = 1, formato, ev = this.ev } = {}) {
     const c = this.c, a = this.aj(), t = Date.now(), f = formato || c.formato[this.L.deitado ? 1 : 0];
     const util = (sw / sh > f ? sh * Math.max(f, 1) : (sw / f) * Math.max(f, 1)) / zoom;       // lado maior que a imagem realmente tem
     let [w, h] = c.id === 'pixelito' ? [1280, 1120] : this.tam(Math.min(c.foto, Math.max(1200, util * 1.2)), f);
@@ -228,7 +283,7 @@ export class Camera {
     const s = document.createElement('canvas'); s.width = w; s.height = h;
     const tem = letreiro(s, c.id, { data: !!a.date, quando: new Date(t) });
     this.v2 = (this.v2 || 0) + 1;
-    const ok = this.lab2.revelar(fonte, sw, sh, { camera: c.id, w, h, espelho, zoom, t: Math.random() * 500, semente: this.semente, ...a, sobre: tem ? s : null, sobreV: this.v2, memoria: c.memoria && zoom === this.zoom && !formato ? this.canvas : null });
+    const ok = this.lab2.revelar(fonte, sw, sh, { camera: c.id, w, h, espelho, zoom, t: Math.random() * 500, semente: this.semente, ...a, ev, sobre: tem ? s : null, sobreV: this.v2, memoria: c.memoria && zoom === this.zoom && !formato ? this.canvas : null });
     if (!ok) throw new Error('Tente de novo.');
     let sai = this.lab2.canvas;
     if (c.id === 'instanta' || c.id === 'lambe') { await document.fonts.load('600 40px Caveat', a.caption || 'a').catch(() => {}); sai = (c.id === 'lambe' ? retrato : papel)(sai, (a.caption || '').trim()); }
@@ -321,7 +376,7 @@ export class Camera {
     const rec = this.rec = { r, t0: performance.now(), som, luz: this.flash && this.temLuz };
     r.onstop = () => { som?.getTracks().forEach((t) => t.stop()); s.getTracks().forEach((t) => t.stop()); env.fim((rec.t1 - rec.t0) / 1000); };
     r.onerror = () => this.parar();
-    if (rec.luz) this.faixa.applyConstraints({ advanced: [{ torch: true }] }).catch(() => {});
+    if (rec.luz) this.luz(true);
     r.start(3000); navigator.vibrate?.(18);
     navigator.wakeLock?.request('screen').then((l) => { if (this.rec === rec) rec.trava = l; else l.release(); }).catch(() => {});
     this.pintar();
@@ -329,7 +384,8 @@ export class Camera {
   parar() {
     const x = this.rec; if (!x) return; this.rec = null; this.fixo = null; x.t1 = performance.now();
     if (x.r.state !== 'inactive') x.r.stop();
-    if (x.luz) this.faixa?.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
+    if (x.luz) this.luz(false);
+    this.evAparelho();
     x.trava?.release().catch(() => {}); navigator.vibrate?.([14, 60, 14]); this.novaSemente(); this.pintar(); if (this.aberta) this.arrumar(false);
   }
 

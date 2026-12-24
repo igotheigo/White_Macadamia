@@ -9,7 +9,7 @@ Dados em `/data`: `macadamia.db`, `secret.key`, `midia/<id da conta>/<id>.jpg|mp
 - `cameras.js` - as 15 câmeras: ficha, desenho da frente (mesa) e do corpo (visão da câmera), paletas
 - `filtros.js` - um programa WebGL por câmera, data/REC/cruzes por cima, papel da Instanta e do Lambe-lambe, memória do quadro anterior (rastro do Estúdio)
 - `mesa.js` - a mesa que desliza
-- `camera.js` - revelação do Lambe-lambe (`banho`), som do disquete, visor, botões, foto, vídeo, temporizador, flash, zoom, tela cheia, ajustes da câmera
+- `camera.js` - EV (`montarDial`, `evAparelho`), revelação do Lambe-lambe (`banho`), som do disquete, visor, botões, foto, vídeo, temporizador, flash, zoom, tela cheia, ajustes da câmera
 - `envio.js` - fila de fotos no aparelho, vídeo em pedaços, cópia para o celular
 - `galeria.js` - grade e visor de foto
 - `ajustes.js` - entrar, ajustes, contas

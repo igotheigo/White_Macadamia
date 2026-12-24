@@ -180,6 +180,51 @@ try:
           const g=cv.getContext('webgl'),p=new Uint8Array(4);g.readPixels(165,120,1,1,g.RGBA,g.UNSIGNED_BYTE,p);r[c]=p[0]}return r}""")
         ver("estudio deixa rastro de cometa, solara nao", cauda["estudio"] > 120 and cauda["solara"] < 90, cauda)
 
+        # EV: +2 clareia e -2 escurece em TODAS as cameras, sem estourar para o lado errado
+        ev = pg.evaluate("""async(cams)=>{const {Laboratorio}=await import('/js/filtros.js');const f=document.createElement('canvas');f.width=320;f.height=240;const x=f.getContext('2d');
+          for(let i=0;i<16;i++){const v=50+i*8;x.fillStyle=`rgb(${v+20},${v},${v-10})`;x.fillRect(i*20,0,20,240);}const cv=document.createElement('canvas'),L=new Laboratorio(cv),r={};
+          for(const c of cams)r[c]=[-2,0,2].map(e=>{L.revelar(f,320,240,{camera:c,w:320,h:240,t:1,semente:.9,mix:c==='pixelito'?.5:1,grain:0,ev:e});const g=cv.getContext('webgl'),p=new Uint8Array(320*240*4);g.readPixels(0,0,320,240,g.RGBA,g.UNSIGNED_BYTE,p);let s=0;for(let i=0;i<p.length;i+=4)s+=p[i]+p[i+1]+p[i+2];return s/p.length*4/3|0});return r}""", CAMS)
+        for cid in CAMS:
+            a, m_, z = ev[cid]
+            ver("EV clareia e escurece: " + cid, a < m_ - 12 and z > m_ + 12, ev[cid])
+        LUZ = "()=>{const c=document.querySelector('.imagem'),g=c.getContext('webgl'),n=c.width*c.height*4,p=new Uint8Array(n);g.readPixels(0,0,c.width,c.height,g.RGBA,g.UNSIGNED_BYTE,p);let s=0;for(let i=0;i<n;i+=64)s+=p[i]+p[i+1]+p[i+2];return s/n*64/3}"
+        ir(pg, "#/camera/solara"); camera_pronta(pg, "solara"); pg.wait_for_timeout(600)
+
+        def media():      # o cenario de teste anda de lado: media de uma volta inteira
+            v = []
+            for _ in range(8):
+                v.append(pg.evaluate(LUZ)); pg.wait_for_timeout(450)
+            return sum(v) / len(v)
+        base = media()
+        pg.click(".camera .ev"); pg.wait_for_function("(()=>{const d=document.querySelector('.dial');return !d.hidden&&+d.style.opacity>.98})()")
+        q = pg.locator(".dial").bounding_box(); y = q["y"] + q["height"] * .7
+
+        def puxa(x0, x1, passos=10):
+            c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": y}]})
+            for i in range(1, passos + 1):
+                c.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x0 + (x1 - x0) * i / passos, "y": y}]}); pg.wait_for_timeout(16)
+            pg.wait_for_timeout(200)
+            c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pg.wait_for_timeout(1500)
+        EV = "()=>+document.querySelector('.dial').getAttribute('aria-valuenow')"
+        puxa(206, 206 - 5 - 96)
+        ver("arrastar a regua 96 px = +2 EV", pg.evaluate(EV) == 2 and "+2" in pg.inner_text(".camera .ev"), pg.evaluate(EV))
+        claro = media()
+        ver("visor clareou", claro > base + 15, (base, claro))
+        pg.screenshot(path=SAIDA / "24-ev.png")
+        ver("regua nao cobre os botoes", vaza(pg) == [], vaza(pg))
+        n0 = len(itens(pg)); pg.click(".disparo"); f = espera_itens(pg, n0 + 1)
+        claro = pg.evaluate("async i=>{const b=await createImageBitmap(await(await fetch('/media/'+i+'/mini')).blob()),c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(b,0,0,32,32);const p=x.getImageData(0,0,32,32).data;let s=0;for(let i=0;i<p.length;i+=4)s+=p[i]+p[i+1]+p[i+2];return s/3072}", f[0]["id"])
+        ver("a foto sai com a luz do visor", abs(claro - pg.evaluate(LUZ)) < 14, (claro, pg.evaluate(LUZ)))
+        pg.evaluate("i=>fetch('/api/media/delete',{method:'POST',headers:{'X-WM':'1','Content-Type':'application/json'},body:JSON.stringify({ids:[i]})})", f[0]["id"])
+        puxa(120, 380); puxa(120, 380)
+        ver("nao passa de -3", pg.evaluate(EV) == -3, pg.evaluate(EV))
+        pg.click(".dial .valor"); pg.wait_for_timeout(1500)
+        ver("tocar no numero volta a zero", pg.evaluate(EV) == 0 and pg.inner_text(".camera .ev").strip() == "EV", pg.inner_text(".camera .ev"))
+        pg.locator(".dial").focus(); pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(1200)
+        ver("teclado anda 1/3", abs(pg.evaluate(EV) - .3) < .01, pg.evaluate(EV))
+        ir(pg, "#/camera/nocta"); camera_pronta(pg, "nocta")
+        ver("camera nova abre em zero e sem regua", pg.evaluate(EV) == 0 and not pg.locator(".dial").is_visible())
+
         # ajustes ao vivo e guardados na conta
         ir(pg, "#/camera/instanta"); camera_pronta(pg, "instanta")
         pg.click(".regular"); pg.wait_for_timeout(600)
@@ -320,12 +365,32 @@ try:
             pg.screenshot(path=SAIDA / ("40-ajustes-%s.png" % tema)); ir(pg, "#/mesa"); pg.wait_for_timeout(700); pg.screenshot(path=SAIDA / ("41-mesa-%s.png" % tema))
         ver("tema fica na conta", pg.evaluate("fetch('/api/state').then(r=>r.json()).then(r=>r.user.prefs.theme)") == "macadamia")
         est = pg.context.storage_state()
-        for nome, w, h, t in (("deitado", 820, 375, True), ("deitado-pequeno", 640, 340, True), ("pc", 1366, 768, False), ("tablet", 834, 1112, True)):
+        for nome, w, h, t in (("bem-estreito", 320, 620, True), ("deitado", 820, 375, True), ("deitado-pequeno", 640, 340, True), ("pc", 1366, 768, False), ("tablet", 834, 1112, True)):
             q = pagina(b, w, h, t, storage_state=est); q.goto(U); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(700); q.screenshot(path=SAIDA / ("50-%s-mesa.png" % nome))
             for cid in CAMS:
                 ir(q, "#/camera/" + cid); camera_pronta(q, cid); q.wait_for_timeout(300); ver(nome + " " + cid, vaza(q) == [], vaza(q))
                 if cid in ("solara", "fitacam", "festa", "estudio", "lambe", "cassete"):
                     q.screenshot(path=SAIDA / ("51-%s-%s.png" % (nome, cid)))
+            q.context.close()
+
+        # EV pelo proprio aparelho: um que obedece e um que aceita e nao faz nada. Nos dois o visor tem de ficar claro
+        for obedece in (True, False):
+            q = b.new_context(viewport={"width": 412, "height": 820}, storage_state=est, has_touch=True, is_mobile=True).new_page()
+            q.on("pageerror", lambda e: erros.append(str(e)))
+            q.add_init_script("""window.__hw=0;window.__ped=[];navigator.mediaDevices.getUserMedia=async()=>{const c=document.createElement('canvas');c.width=640;c.height=480;const x=c.getContext('2d');
+              setInterval(()=>{const g=%s?2**(window.__hw/2.2):1;for(let i=0;i<8;i++){const v=Math.min(255,(60+i*12)*g);x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(i*80,0,80,480)}},33);
+              const s=c.captureStream(30),t=s.getVideoTracks()[0];t.getCapabilities=()=>({torch:true,exposureCompensation:{min:-2,max:2,step:1/6}});t.applyConstraints=async o=>{const a=o.advanced[0];window.__ped.push(a);if('exposureCompensation'in a)window.__hw=a.exposureCompensation;else window.__hw=0};return s}""" % ("true" if obedece else "false"))
+            q.goto(U + "/#/camera/nocta"); camera_pronta(q, "nocta"); q.wait_for_timeout(700)
+            ver("flash do aparelho aparece e cabe junto do EV", q.locator(".flash").is_visible() and vaza(q) == [], vaza(q))
+            l0 = q.evaluate(LUZ); q.click(".camera .ev"); q.wait_for_timeout(700); q.locator(".dial").focus()
+            for _ in range(6):
+                q.keyboard.press("ArrowRight")
+            q.wait_for_timeout(300); l1 = q.evaluate(LUZ); q.wait_for_timeout(2600); l2 = q.evaluate(LUZ)
+            pedido = max(a.get("exposureCompensation", 0) for a in q.evaluate("window.__ped"))
+            ver("aparelho %s: pediu +2, clareou na hora e continuou claro" % ("obedece" if obedece else "ignora"), pedido == 2 and l1 > l0 + 15 and abs(l2 - l1) < 16 and q.evaluate("window.__hw") == (2 if obedece else 0), (pedido, l0, l1, l2, q.evaluate("window.__hw")))
+            if obedece:
+                q.click(".flash"); q.click(".disparo"); q.wait_for_timeout(1500)
+                ver("acender o flash nao apaga o EV do aparelho", any(a.get("torch") and a.get("exposureCompensation") == 2 for a in q.evaluate("window.__ped")) and q.evaluate("window.__hw") == 2, q.evaluate("window.__ped"))
             q.context.close()
 
         # camera bloqueada: explica e deixa usar foto do aparelho
@@ -334,7 +399,7 @@ try:
         q.goto(U + "/#/camera/festa"); q.wait_for_selector(".recado.on"); q.wait_for_timeout(1500)
         q.screenshot(path=SAIDA / "60-bloqueada.png")
         ver("camera bloqueada explica", "Libere a permissão" in q.inner_text(".recado"))
-        n = len(itens(q)); q.set_input_files("#camera input[type=file]", str(SAIDA / "foto-solara.jpg"))
+        espera_itens(q, 1); n = len(itens(q)); q.set_input_files("#camera input[type=file]", str(SAIDA / "foto-solara.jpg"))
         ver("revela foto do celular", len(espera_itens(q, n + 1)) == n + 1)
         b.close()
     log = (D / "sv.log").read_text()

@@ -20,6 +20,8 @@ Câmeras antigas em cima de uma mesa. A pessoa desliza a mesa, toca numa câmera
 | Cassete 87 | Filmadora de brinquedo, anos 80 | 120x90 em preto e branco, 15 quadros por segundo |
 | Estúdio 74 | Câmera de TV, anos 70 | Luz forte deixa rastro de cometa, cores desalinhadas |
 
+Todas têm controle de exposição (**EV**, de −3 a +3), temporizador, flash, zoom com os dedos e tela cheia.
+
 As câmeras são desenhos originais, inspirados em cada época. Nenhuma marca é usada.
 
 - **Instalar ou atualizar na VM:** colar `instalacao/macadamia-bloco.txt` no terminal.
