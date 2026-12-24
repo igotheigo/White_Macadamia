@@ -1,0 +1,330 @@
+/* A visao da camera: o corpo desenhado em volta do visor, os botoes, a foto e o video. */
+import { $, Mola, S, aviso, api, duracao, el, elastico, espera, esc, folha, guardarPrefs, ic, prefs, reduz } from './nucleo.js';
+import { CAMERAS, PALETAS, porId } from './cameras.js';
+import { Laboratorio, letreiro, papel } from './filtros.js';
+import { EnvioVideo, fotoNova } from './envio.js';
+
+const par = (v) => Math.max(2, Math.round(v / 2) * 2);
+const MIMES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4D0028,mp4a.40.2', 'video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=h264,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+
+export class Camera {
+  constructor(raiz) {
+    this.raiz = raiz;
+    raiz.innerHTML = `<div class="corpo"></div>
+      <div class="visor"><canvas class="imagem"></canvas><div class="lamina"></div><div class="conta" aria-live="assertive"></div><div class="zoom"></div><div class="recado"></div></div>
+      <button type="button" class="b sair" aria-label="Voltar para a mesa">${ic('volta')}</button><button type="button" class="b regular" aria-label="Ajustes da câmera">${ic('ajustes')}</button>
+      <button type="button" class="b flash" aria-pressed="false"></button><button type="button" class="b timer"></button><button type="button" class="b cheia"></button>
+      <div class="modo" role="radiogroup" aria-label="Foto ou vídeo"><i></i><button type="button" role="radio" data-m="foto">Foto</button><button type="button" role="radio" data-m="video">Vídeo</button></div>
+      <a class="b ultima" href="#/fotos" aria-label="Minhas fotos">${ic('fotos')}</a><button type="button" class="disparo" aria-label="Tirar foto"><i></i></button><button type="button" class="b virar" aria-label="Trocar entre câmera de trás e da frente">${ic('virar')}</button>
+      <div class="rec" aria-live="off"><i></i><span>0:00</span></div><input type="file" accept="image/*" hidden><div class="sonda"></div>`;
+    this.q = (s) => $(s, raiz);
+    this.canvas = this.q('.imagem');
+    this.video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, autoplay: true });
+    this.video.setAttribute('playsinline', '');
+    this.sobre = document.createElement('canvas'); this.sobreV = 0;
+    this.lado = 'environment'; this.modo = 'foto'; this.tempo = 0; this.flash = false; this.grande = false; this.zoom = 1; this.escala = 1; this.vez = 0;
+    this.q('.sair').onclick = () => { location.hash = '#/mesa'; };
+    this.q('.regular').onclick = () => this.ajustar();
+    this.q('.flash').onclick = () => { this.flash = !this.flash; this.pintar(); };
+    this.q('.timer').onclick = () => { this.tempo = { 0: 3, 3: 10, 10: 0 }[this.tempo]; this.pintar(); };
+    this.q('.cheia').onclick = () => { this.grande = !this.grande; this.pintar(); this.arrumar(true); };
+    this.q('.virar').onclick = () => { this.lado = this.lado === 'user' ? 'environment' : 'user'; this.zoom = 1; this.q('.virar').classList.toggle('girado'); this.ligar(); };
+    raiz.querySelectorAll('.modo button').forEach((b) => { b.onclick = () => this.trocarModo(b.dataset.m); });
+    const d = this.q('.disparo');
+    d.onclick = () => this.disparar();
+    this.q('input').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) this.deArquivo(f); };
+    raiz.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.pinca();
+    new ResizeObserver(() => { if (this.aberta) this.arrumar(false); }).observe(raiz);
+    document.addEventListener('visibilitychange', () => { if (!this.aberta) return; if (document.hidden) { this.parar(); this.desligar(); } else this.ligar(); });
+    addEventListener('wm-salva', (e) => { if (this.aberta && e.detail.kind === 'video') this.miniatura(`/media/${e.detail.id}/mini`); });
+    addEventListener('keydown', (e) => { if (!this.aberta || $('dialog[open]')) return; if (e.key === 'Escape') location.hash = '#/mesa'; else if ((e.key === ' ' || e.key === 'Enter') && (e.target === document.body || e.target === d)) { e.preventDefault(); if (!e.repeat) this.disparar(); } });
+  }
+
+  /* ---------------- abrir e fechar */
+  async abrir(id) {
+    this.c = porId(id); this.aberta = true; this.zoom = 1; this.escala = 1; this.novaSemente();
+    this.raiz.dataset.camera = id;
+    for (const [k, v] of Object.entries(this.c.pele)) this.raiz.style.setProperty('--' + k, v);
+    this.canvas.style.imageRendering = id === 'pixelito' ? 'pixelated' : '';
+    $('meta[name=theme-color]').content = getComputedStyle(this.raiz).getPropertyValue('--anel').trim() || '#000';
+    if (!this.lab) { try { this.lab = new Laboratorio(this.canvas); } catch (e) { this.recado(e.message); } }
+    this.q('.ultima').classList.remove('tem'); this.q('.ultima').style.backgroundImage = '';
+    api('GET', '/api/media').then((r) => { if (r.items[0] && !this.q('.ultima').classList.contains('tem')) this.miniatura(`/media/${r.items[0].id}/mini`); }).catch(() => {});
+    this.pintar(); this.arrumar(false);
+    await Promise.race([this.ligar(), espera(1500)]);
+  }
+  fechar() { if (!this.aberta) return; this.aberta = false; this.contando = 0; this.parar(); this.desligar(); this.folha?.fechar(); }
+
+  aj() { return { ...this.c.padrao, ...((prefs().cameras || {})[this.c.id] || {}) }; }
+  novaSemente() { this.semente = Math.random(); }
+
+  /* ---------------- onde fica cada coisa. Tudo sai do tamanho real da tela */
+  medidas() {
+    const W = this.raiz.clientWidth, H = this.raiz.clientHeight, s = getComputedStyle(this.q('.sonda'));
+    const [st, sr, sb, sl] = ['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(s['padding' + k]) || 0);
+    const deitado = W > H * 1.05, f = this.fixo ? this.fixo.w / this.fixo.h : this.c.formato[deitado ? 1 : 0], L = { W, H, deitado, pos: {} }, p = L.pos, temFlash = !this.q('.flash').hidden;
+    if (!deitado) {
+      const topo = L.topo = 54 + st, base = 14 + 46 + 18 + 84 + 26 + sb, m = Math.max(24, W * 0.055), livre = H - topo - 20 - base - 14;
+      let w = Math.min(W - 2 * m, 620), h = w / f; if (h > livre) { h = livre; w = h * f; }
+      const sobra = livre - h, y = topo + 20 + (sobra > 54 ? 0 : sobra / 2);
+      L.visor = { x: (W - w) / 2, y, w, h };
+      if (sobra > 54) L.sobra = { y: y + h + 22, h: sobra - 8 };
+      const ya = H - base + 14 + 23, yb = ya + 23 + 18 + 42;
+      L.faixa = L.sobra ? L.sobra.y + L.sobra.h / 2 : ya - 38;
+      const larg = Math.min(W, 520), x0 = (W - larg) / 2;
+      Object.assign(p, { sair: [30 + sl, st + 27], regular: [W - 30 - sr, st + 27], flash: [x0 + 42, ya], timer: [x0 + (temFlash ? 94 : 42), ya], modo: [Math.max(W / 2, x0 + (temFlash ? 94 : 42) + 97), ya], cheia: [x0 + larg - 42, ya], ultima: [x0 + larg * 0.18, yb], disparo: [W / 2, yb, 38], virar: [x0 + larg * 0.82, yb] });
+      L.nome = { x: W / 2, y: st + 33 }; L.base = base;
+    } else {
+      const topo = L.topo = 50 + st, ce = 84 + sl, cd = 172 + sr, ax = ce, ay = topo + 18, aw = W - ce - cd, ah = H - ay - 18 - sb;
+      let w = aw, h = w / f; if (h > ah) { h = ah; w = h * f; }
+      L.visor = { x: ax + (aw - w) / 2, y: ay + (ah - h) / 2, w, h };
+      const xe = sl + 40, xd = W - sr - cd / 2 + sr / 2 + 4, meio = topo + (H - sb - topo) / 2, r = Math.min(38, (H - topo - 160) / 2 + 10);
+      Object.assign(p, { sair: [30 + sl, st + 25], regular: [W - 30 - sr, st + 25], flash: [xe, meio - 56], timer: [xe, meio - (temFlash ? 0 : 28)], cheia: [xe, meio + (temFlash ? 56 : 28)], modo: [xd, meio - r - 46], disparo: [xd, meio, r], ultima: [xd - 38, meio + r + 44], virar: [xd + 38, meio + r + 44] });
+      L.nome = { x: ax + aw / 2, y: st + 31 }; L.base = 0;
+    }
+    L.disparo = { x: p.disparo[0], y: p.disparo[1], r: p.disparo[2] };
+    if (this.grande) {
+      let w = W, h = w / f; if (h > H) { h = H; w = h * f; }
+      const alto = !deitado && h < H - L.base - L.topo ? L.topo + (H - L.base - L.topo - h) / 2 : (H - h) / 2;
+      L.visor = { x: (W - w) / 2, y: alto, w, h };
+    }
+    return L;
+  }
+  arrumar(animar) {
+    const antes = this.L && this.L.visor, L = this.L = this.medidas(), v = L.visor;
+    if (!L.W || !L.H) return;
+    this.q('.corpo').innerHTML = `<svg width="${L.W}" height="${L.H}" viewBox="0 0 ${L.W} ${L.H}" aria-hidden="true">${this.c.corpo({ ...L, visor: this.grande ? { ...this.normal(L) } : v })}</svg>`;
+    for (const [k, [x, y, r]] of Object.entries(L.pos)) { const b = this.q('.' + k); b.style.left = x + 'px'; b.style.top = y + 'px'; if (r) b.style.setProperty('--r', r + 'px'); }
+    const e = this.q('.visor'); Object.assign(e.style, { left: v.x + 'px', top: v.y + 'px', width: v.w + 'px', height: v.h + 'px' });
+    this.raiz.classList.toggle('deitado', L.deitado); this.raiz.classList.toggle('grande', this.grande);
+    if (animar && antes) { this.mv ||= new Mola(1, () => {}); const a = antes;
+      this.mv.fn = (t) => { const q = 1 - t; e.style.transform = t === 1 ? '' : `translate(${(a.x + a.w / 2 - v.x - v.w / 2) * q}px,${(a.y + a.h / 2 - v.y - v.h / 2) * q}px) scale(${1 + (a.w / v.w - 1) * q},${1 + (a.h / v.h - 1) * q})`; };
+      this.mv.pular(0); this.mv.ir(1, { resposta: 0.4 }); }
+  }
+  normal() { this.grande = false; const n = this.medidas(); this.grande = true; return n.visor; }
+
+  pintar() {
+    const f = this.q('.flash'), t = this.q('.timer'), c = this.q('.cheia');
+    f.innerHTML = ic(this.flash ? 'raio' : 'raio-nao'); f.setAttribute('aria-pressed', this.flash); f.setAttribute('aria-label', this.flash ? 'Flash ligado' : 'Flash desligado'); f.classList.toggle('on', this.flash);
+    const some = !(this.temLuz || this.lado === 'user'); if (f.hidden !== some) { f.hidden = some; if (this.L) this.arrumar(false); }
+    t.innerHTML = ic('tempo') + (this.tempo ? `<b>${this.tempo}</b>` : ''); t.setAttribute('aria-label', this.tempo ? `Temporizador de ${this.tempo} segundos` : 'Temporizador desligado'); t.classList.toggle('on', !!this.tempo);
+    c.innerHTML = ic(this.grande ? 'menor' : 'cheia'); c.setAttribute('aria-label', this.grande ? 'Voltar ao visor da câmera' : 'Tela cheia');
+    this.raiz.classList.toggle('em-video', this.modo === 'video');
+    this.raiz.querySelectorAll('.modo button').forEach((b) => b.setAttribute('aria-checked', b.dataset.m === this.modo));
+    this.q('.disparo').setAttribute('aria-label', this.modo === 'foto' ? 'Tirar foto' : this.rec ? 'Parar de gravar' : 'Gravar vídeo');
+    this.raiz.classList.toggle('gravando', !!this.rec); this.raiz.classList.toggle('contando', !!this.contando);
+  }
+  trocarModo(m) { if (this.rec || this.modo === m) return; this.modo = m; this.pintar(); }
+
+  /* ---------------- imagem da camera do aparelho */
+  async ligar() {
+    const vez = ++this.vez; this.desligar(false); this.recado('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      this.recado(isSecureContext ? 'Este navegador não deixa o site usar a câmera. Abra no Chrome.' : 'A câmera só abre no endereço que começa com https.', false); return;
+    }
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: this.lado }, width: { ideal: 1920 }, height: { ideal: 1440 }, frameRate: { ideal: 30 } } });
+      if (vez !== this.vez || !this.aberta) { s.getTracks().forEach((t) => t.stop()); return; }
+      this.stream = s; this.faixa = s.getVideoTracks()[0];
+      this.temLuz = !!this.faixa.getCapabilities?.().torch;
+      this.faixa.onended = () => { if (this.stream === s && this.aberta) { this.parar(); this.recado('A câmera foi desligada pelo aparelho.'); } };
+      this.video.srcObject = s; await this.video.play().catch(() => {});
+      this.pintar();
+      await new Promise((ok) => { const v = () => (vez !== this.vez || !this.aberta || (this.video.readyState >= 2 && this.video.videoWidth)) ? ok() : setTimeout(v, 30); v(); });
+      if (vez === this.vez && this.aberta) { this.rodar(); }
+    } catch (e) {
+      if (vez !== this.vez || !this.aberta) return;
+      this.recado({ NotAllowedError: 'O navegador bloqueou a câmera. Libere a permissão de câmera para este site e tente de novo.', NotFoundError: 'Não achei nenhuma câmera neste aparelho.', NotReadableError: 'Outro aplicativo está usando a câmera. Feche ele e tente de novo.' }[e.name] || 'Não consegui abrir a câmera.');
+    }
+  }
+  desligar(tudo = true) {
+    if (tudo) this.vez++;
+    cancelAnimationFrame(this.raf); this.raf = 0;
+    if (this.faixa) this.faixa.onended = null;
+    this.stream?.getTracks().forEach((t) => t.stop()); this.stream = this.faixa = null; this.temLuz = false; this.video.srcObject = null;
+  }
+  recado(t, denovo = true) {
+    const r = this.q('.recado'); r.innerHTML = ''; r.classList.toggle('on', !!t);
+    if (!t) return;
+    r.append(el(`<p>${esc(t)}</p>`));
+    if (denovo) { const b = el('<button type="button" class="bt">Tentar de novo</button>'); b.onclick = () => this.ligar(); r.append(b); }
+    const a = el('<button type="button" class="bt leve">Usar uma foto do celular</button>'); a.onclick = () => this.q('input').click(); r.append(a);
+  }
+
+  tam(longo, f) { return f >= 1 ? [par(longo), par(longo / f)] : [par(longo * f), par(longo)]; }
+  rodar() {
+    cancelAnimationFrame(this.raf); let ult = 0, n = 0, soma = 0;
+    const passo = (t) => {
+      this.raf = requestAnimationFrame(passo);
+      if (t - ult < 30 || this.video.readyState < 2) return;
+      if (ult) { soma += Math.min(200, t - ult); if (++n === 45) { if (soma / n > 55 && this.escala > 0.5 && !this.rec) this.escala *= 0.75; n = soma = 0; } }   // aparelho lento: visor menor, mesma foto
+      ult = t; this.desenhar(t / 1000);
+    };
+    this.raf = requestAnimationFrame(passo);
+  }
+  desenhar(t) {
+    if (!this.lab || !this.L) return;
+    const c = this.c, v = this.L.visor, a = this.aj(), f = this.fixo ? this.fixo.w / this.fixo.h : c.formato[this.L.deitado ? 1 : 0];
+    let w, h;
+    if (this.fixo) ({ w, h } = this.fixo);
+    else if (c.id === 'pixelito') [w, h] = [1024, 896];
+    else [w, h] = this.tam(Math.min(c.video, Math.max(v.w, v.h) * Math.min(devicePixelRatio, 2.5) * this.escala), f);
+    const seg = this.rec ? (performance.now() - this.rec.t0) / 1000 : 0, agora = new Date();
+    const est = { data: !!a.date, quando: agora, gravando: !!this.rec, seg }, chave = [c.id, w, h, a.date, agora.getMinutes(), this.rec ? Math.floor(seg) : ''].join();
+    if (chave !== this.chave) { this.chave = chave; if (this.sobre.width !== w || this.sobre.height !== h) { this.sobre.width = w; this.sobre.height = h; } this.temSobre = letreiro(this.sobre, c.id, est); this.sobreV++; }
+    try {
+      this.lab.revelar(this.video, this.video.videoWidth, this.video.videoHeight, { camera: c.id, w, h, espelho: this.lado === 'user', zoom: this.zoom, t, semente: this.semente, ...a, sobre: this.temSobre ? this.sobre : null, sobreV: this.sobreV });
+    } catch (e) { cancelAnimationFrame(this.raf); this.recado(e.message, false); }
+    if (this.rec) this.q('.rec span').textContent = duracao(Math.floor(seg));
+  }
+
+  /* pinca no visor (ou roda do mouse) = zoom */
+  pinca() {
+    const v = this.q('.visor'), d = new Map(); let base = null, some = 0;
+    const poe = (z) => { this.zoom = Math.max(0.9, z < 1 ? 1 + elastico(z - 1, 0.3) : z > 6 ? 6 + elastico(z - 6, 1) : z); const q = this.q('.zoom'); q.textContent = Math.max(1, Math.min(6, this.zoom)).toFixed(1).replace('.', ',') + 'x'; q.classList.add('on'); clearTimeout(some); some = setTimeout(() => q.classList.remove('on'), 900); };
+    const dist = () => { const [a, b] = [...d.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    v.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; v.setPointerCapture(e.pointerId); d.set(e.pointerId, [e.clientX, e.clientY]); if (d.size === 2) base = [dist(), this.zoom]; });
+    v.addEventListener('pointermove', (e) => { if (!d.has(e.pointerId)) return; d.set(e.pointerId, [e.clientX, e.clientY]); if (d.size === 2 && base) poe((base[1] * dist()) / base[0]); });
+    const fim = (e) => { d.delete(e.pointerId); if (base && d.size < 2) { base = null; const m = new Mola(this.zoom, (z) => { this.zoom = z; }); m.ir(Math.max(1, Math.min(6, this.zoom)), { resposta: 0.3 }); } };
+    v.addEventListener('pointerup', fim); v.addEventListener('pointercancel', fim);
+    v.addEventListener('wheel', (e) => { e.preventDefault(); poe(Math.max(1, Math.min(6, this.zoom * Math.exp(-e.deltaY * 0.002)))); }, { passive: false });
+  }
+
+  /* ---------------- disparo */
+  async disparar() {
+    if (this.rec) { this.parar(); return; }
+    if (this.contando) { this.contando = 0; this.q('.conta').textContent = ''; this.pintar(); return; }
+    if (this.ocupada || !this.stream || !this.raf) return;
+    if (this.tempo) {
+      const vez = this.contando = Math.random();
+      this.pintar();
+      for (let i = this.tempo; i > 0; i--) { this.q('.conta').textContent = i; this.bip(); await espera(1000); if (this.contando !== vez || !this.aberta) return; }
+      this.contando = 0; this.q('.conta').textContent = ''; this.pintar();
+    }
+    if (this.modo === 'video') { this.gravar(); return; }
+    this.ocupada = true;
+    const luz = this.flash && this.temLuz, tela = this.flash && !this.temLuz && this.lado === 'user';
+    try {
+      if (luz) { await this.faixa.applyConstraints({ advanced: [{ torch: true }] }).catch(() => {}); await espera(450); }
+      if (tela) { this.raiz.classList.add('luz-tela'); await espera(380); }
+      if (!this.video.videoWidth || !this.aberta) return;
+      /* congela o quadro ja: quem mexe o celular depois do clique nao borra a foto */
+      const w = this.video.videoWidth, h = this.video.videoHeight, q = document.createElement('canvas'); q.width = w; q.height = h; q.getContext('2d').drawImage(this.video, 0, 0);
+      this.clique();
+      await this.foto(q, w, h, { espelho: this.lado === 'user', zoom: this.zoom });
+    } catch (e) { aviso('Não consegui tirar a foto. ' + (e.message || '')); }
+    finally { if (luz) this.faixa?.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); this.raiz.classList.remove('luz-tela'); this.ocupada = false; }
+  }
+  async foto(fonte, sw, sh, { espelho = false, zoom = 1, formato } = {}) {
+    const c = this.c, a = this.aj(), t = Date.now(), f = formato || c.formato[this.L.deitado ? 1 : 0];
+    const util = (sw / sh > f ? sh * Math.max(f, 1) : (sw / f) * Math.max(f, 1)) / zoom;       // lado maior que a imagem realmente tem
+    let [w, h] = c.id === 'pixelito' ? [1280, 1120] : this.tam(Math.min(c.foto, Math.max(1200, util * 1.2)), f);
+    this.lab2 ||= new Laboratorio(document.createElement('canvas'));
+    const s = document.createElement('canvas'); s.width = w; s.height = h;
+    const tem = letreiro(s, c.id, { data: !!a.date, quando: new Date(t) });
+    this.v2 = (this.v2 || 0) + 1;
+    const ok = this.lab2.revelar(fonte, sw, sh, { camera: c.id, w, h, espelho, zoom, t: Math.random() * 500, semente: this.semente, ...a, sobre: tem ? s : null, sobreV: this.v2 });
+    if (!ok) throw new Error('Tente de novo.');
+    let sai = this.lab2.canvas;
+    if (c.id === 'instanta') { await document.fonts.load('600 40px Caveat', a.caption || 'a').catch(() => {}); sai = papel(sai, (a.caption || '').trim()); }
+    const blob = await new Promise((r) => sai.toBlob(r, 'image/jpeg', 0.92));
+    if (!blob) throw new Error('O aparelho ficou sem memória.');
+    this.novaSemente(); this.voar(blob);
+    await fotoNova(blob, c.id, t);
+  }
+  async deArquivo(arq) {
+    try {
+      const b = await createImageBitmap(arq, { imageOrientation: 'from-image' }), m = Math.min(1, 3000 / Math.max(b.width, b.height)), q = document.createElement('canvas');
+      q.width = Math.round(b.width * m); q.height = Math.round(b.height * m); q.getContext('2d').drawImage(b, 0, 0, q.width, q.height);
+      const [pe, dt] = this.c.formato; await this.foto(q, q.width, q.height, { formato: q.width > q.height ? dt : pe }); aviso(`Foto revelada na ${this.c.nome}.`);
+    } catch { aviso('Não consegui abrir essa foto.'); }
+  }
+
+  /* a foto sai do visor e vai para o canto, para onde ela realmente foi guardada */
+  voar(blob) {
+    const u = URL.createObjectURL(blob), alvo = this.q('.ultima').getBoundingClientRect(), v = this.q('.visor').getBoundingClientRect(), r = this.raiz.getBoundingClientRect();
+    this.miniatura(u); if (this.urlMini) URL.revokeObjectURL(this.urlMini); this.urlMini = u;
+    if (reduz()) return;
+    const i = el(`<img class="voando" src="${u}" alt="">`); Object.assign(i.style, { left: v.left - r.left + 'px', top: v.top - r.top + 'px', width: v.width + 'px', height: v.height + 'px' });
+    this.raiz.append(i);
+    const m = new Mola(0, (t) => { const e = 1 + (alvo.width / v.width - 1) * t; i.style.transform = `translate(${(alvo.left + alvo.width / 2 - v.left - v.width / 2) * t}px,${(alvo.top + alvo.height / 2 - v.top - v.height / 2) * t}px) scale(${e})`; i.style.opacity = t < 0.75 ? 1 : Math.max(0, 1 - (t - 0.75) * 4); });
+    m.fn(0); i.decode().catch(() => {}).then(() => m.ir(1, { resposta: 0.5 })).then(() => i.remove());
+  }
+  miniatura(u) { const m = this.q('.ultima'); m.style.backgroundImage = `url("${u}")`; m.classList.add('tem'); }
+
+  /* ---------------- som e vibracao, no mesmo instante do obturador */
+  som(fn) {
+    if (prefs().shutter_sound === false) return;
+    try { const A = (this.audio ||= new (window.AudioContext || window.webkitAudioContext)()); A.resume(); fn(A, A.currentTime); } catch { /* sem som */ }
+  }
+  clique() {
+    const l = this.q('.lamina'); l.classList.remove('on'); void l.offsetWidth; l.classList.add('on');
+    navigator.vibrate?.(18);
+    const k = CAMERAS.indexOf(this.c), digital = this.c.id === 'ciberlux' || this.c.id === 'pixelito';
+    this.som((A, t) => {
+      if (digital) { for (const [f, d] of this.c.id === 'pixelito' ? [[988, 0], [1319, 0.07]] : [[2100, 0], [2100, 0.09]]) { const o = A.createOscillator(), g = A.createGain(); o.type = this.c.id === 'pixelito' ? 'square' : 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.05, t + d); g.gain.exponentialRampToValueAtTime(0.0005, t + d + 0.06); o.connect(g).connect(A.destination); o.start(t + d); o.stop(t + d + 0.07); } return; }
+      for (const [d, vol, tom] of [[0, 0.5, 2600 - k * 220], [0.055 + k * 0.006, 0.34, 1500 - k * 90]]) {
+        const n = Math.floor(A.sampleRate * 0.045), b = A.createBuffer(1, n, A.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.exp((-i / n) * 7);
+        const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = tom; f.Q.value = 0.8; g.gain.value = vol; s.connect(f).connect(g).connect(A.destination); s.start(t + d);
+      }
+    });
+  }
+  bip() { this.som((A, t) => { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = 1100; g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.08); o.connect(g).connect(A.destination); o.start(t); o.stop(t + 0.09); }); }
+
+  /* ---------------- video: grava o que o visor mostra, com o som do microfone */
+  async gravar() {
+    if (this.ocupada) return;
+    if (!window.MediaRecorder || !this.canvas.captureStream) { aviso('Este navegador não grava vídeo. Abra no Chrome.'); return; }
+    this.ocupada = true;
+    let som = null;
+    try { som = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } }); }
+    catch { aviso('Sem permissão para o microfone: o vídeo vai sem som.'); }
+    const mime = MIMES.find((m) => MediaRecorder.isTypeSupported(m));
+    this.ocupada = false;
+    if (!this.aberta || !this.raf || !mime) { som?.getTracks().forEach((t) => t.stop()); if (!mime) aviso('Este navegador não grava vídeo. Abra no Chrome.'); return; }
+    const c = this.c, [w, h] = c.id === 'pixelito' ? [1024, 896] : this.tam(c.video, c.formato[this.L.deitado ? 1 : 0]);
+    this.fixo = { w, h }; this.desenhar(performance.now() / 1000);
+    const s = this.canvas.captureStream(30); som?.getAudioTracks().forEach((t) => s.addTrack(t));
+    let r;
+    try { r = new MediaRecorder(s, { mimeType: mime, videoBitsPerSecond: 6_000_000, audioBitsPerSecond: 128_000 }); }
+    catch { this.fixo = null; som?.getTracks().forEach((t) => t.stop()); aviso('O aparelho não conseguiu começar a gravação.'); return; }
+    const env = new EnvioVideo({ camera: c.id, mime, w, h, t: Date.now(), cheio: () => this.parar() });
+    r.ondataavailable = (e) => { if (e.data.size) env.pedaco(e.data); };
+    const rec = this.rec = { r, t0: performance.now(), som, luz: this.flash && this.temLuz };
+    r.onstop = () => { som?.getTracks().forEach((t) => t.stop()); s.getTracks().forEach((t) => t.stop()); env.fim((rec.t1 - rec.t0) / 1000); };
+    r.onerror = () => this.parar();
+    if (rec.luz) this.faixa.applyConstraints({ advanced: [{ torch: true }] }).catch(() => {});
+    r.start(3000); navigator.vibrate?.(18);
+    navigator.wakeLock?.request('screen').then((l) => { if (this.rec === rec) rec.trava = l; else l.release(); }).catch(() => {});
+    this.pintar();
+  }
+  parar() {
+    const x = this.rec; if (!x) return; this.rec = null; this.fixo = null; x.t1 = performance.now();
+    if (x.r.state !== 'inactive') x.r.stop();
+    if (x.luz) this.faixa?.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
+    x.trava?.release().catch(() => {}); navigator.vibrate?.([14, 60, 14]); this.novaSemente(); this.pintar(); if (this.aberta) this.arrumar(false);
+  }
+
+  /* ---------------- poucos ajustes, com o resultado ao vivo no visor */
+  ajustar() {
+    if (this.rec) return;
+    const c = this.c, a = this.aj(), corpo = el('<div class="pilha"></div>');
+    const muda = (k, v) => { a[k] = v; guardarPrefs({ cameras: { ...(prefs().cameras || {}), [c.id]: { ...a } } }); };
+    const regua = (k, nome) => { const l = el(`<label class="regua"><span>${nome}</span><output>${Math.round(a[k] * 100)}%</output><input type="range" min="0" max="100" value="${Math.round(a[k] * 100)}" style="--p:${a[k] * 100}%"></label>`), i = $('input', l);
+      i.oninput = () => { $('output', l).textContent = i.value + '%'; i.style.setProperty('--p', i.value + '%'); muda(k, i.value / 100); }; return l; };
+    for (const k of c.ajustes) {
+      if (k === 'mix') corpo.append(regua(k, c.id === 'pixelito' ? 'Contraste' : 'Intensidade'));
+      if (k === 'grain') corpo.append(regua(k, { fitacam: 'Chiado', ciberlux: 'Ruído' }[c.id] || 'Granulado'));
+      if (k === 'date') { const l = el(`<label class="chave"><span>Data na foto</span><input type="checkbox" role="switch" ${a.date ? 'checked' : ''}></label>`); $('input', l).onchange = (e) => muda('date', e.target.checked); corpo.append(l); }
+      if (k === 'caption') { const l = el(`<label class="campo"><span>Legenda escrita no papel</span><input maxlength="40" autocomplete="off" placeholder="Ex.: domingo no parque" value="${esc(a.caption || '')}"></label>`); $('input', l).oninput = (e) => muda('caption', e.target.value); corpo.append(l); }
+      if (k === 'palette') { const l = el(`<div class="paletas" role="radiogroup" aria-label="Cores">${PALETAS.map((p, i) => `<button type="button" role="radio" aria-checked="${i === (a.palette || 0)}" data-i="${i}"><i>${p.cores.map((x) => `<b style="background:${x}"></b>`).join('')}</i>${p.nome}</button>`).join('')}</div>`);
+        l.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; muda('palette', +b.dataset.i); l.querySelectorAll('button').forEach((q) => q.setAttribute('aria-checked', q === b)); }; corpo.append(l); }
+    }
+    const pe = el('<div class="botoes"><button type="button" class="bt leve arq">Usar uma foto do celular</button><button type="button" class="bt leve pad">Voltar ao padrão</button></div>');
+    corpo.append(pe);
+    const f = this.folha = folha({ titulo: c.nome, corpo, veu: false });
+    $('.pad', pe).onclick = () => { guardarPrefs({ cameras: { ...(prefs().cameras || {}), [c.id]: { ...c.padrao } } }); f.fechar(); };
+    $('.arq', pe).onclick = () => { this.q('input[type=file]').click(); f.fechar(); };
+  }
+}

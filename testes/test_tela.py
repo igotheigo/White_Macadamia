@@ -1,0 +1,316 @@
+"""Uso de verdade no navegador, com camera e microfone de mentira. Uso: python testes/test_tela.py [pasta-das-fotos-de-tela]
+Precisa de: pip install playwright (com chromium) e ffmpeg. WM_CANAL=chrome usa o Chrome instalado (grava mp4)."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+AQUI = Path(__file__).resolve().parent.parent
+SAIDA = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp())
+SAIDA.mkdir(parents=True, exist_ok=True)
+D = Path(tempfile.mkdtemp())
+CENA = os.environ.get("WM_CENA")
+video = D / "cam.mjpeg"
+fonte = ["-loop", "1", "-i", CENA] if CENA else ["-f", "lavfi", "-i", "testsrc2=s=1500x960:r=30"]
+subprocess.run(["ffmpeg", "-v", "error", "-y", *fonte, "-vf", "crop=1280:960:x='100+80*sin(t)':y=0", "-t", "4", "-r", "30", "-pix_fmt", "yuvj420p", "-c:v", "mjpeg", "-q:v", "4", str(video)], check=True)
+PORTA = 8793
+U = "http://127.0.0.1:%d" % PORTA
+OK = FALHA = 0
+CAMS = ["solara", "nocta", "festa", "instanta", "ciberlux", "fitacam", "bobina", "pixelito"]
+
+
+def ver(nome, cond, extra=""):
+    global OK, FALHA
+    if cond:
+        OK += 1
+    else:
+        FALHA += 1
+        print("FALHA:", nome, extra)
+
+
+def sobe():
+    p = subprocess.Popen([sys.executable, str(AQUI / "servidor/app.py")], env=dict(os.environ, WM_DATA=str(D / "dados"), PORT=str(PORTA)), stdout=subprocess.DEVNULL, stderr=open(D / "sv.log", "a"))
+    for _ in range(60):
+        time.sleep(0.1)
+        try:
+            import urllib.request
+            urllib.request.urlopen(U + "/healthz", timeout=1)
+            return p
+        except OSError:
+            pass
+    raise SystemExit("servidor nao subiu")
+
+
+sv = sobe()
+erros = []
+ARGS = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=%s" % video, "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"]
+
+
+def pagina(b, w=412, h=820, toque=True, **k):
+    cx = b.new_context(viewport={"width": w, "height": h}, has_touch=toque, is_mobile=toque, locale="pt-BR", accept_downloads=True, **k)
+    pg = cx.new_page()
+    pg.on("pageerror", lambda e: erros.append(str(e)))
+    pg.on("console", lambda m: erros.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
+    return pg
+
+
+def ir(pg, h):
+    pg.evaluate("h=>{location.hash=h}", h)
+
+
+def camera_pronta(pg, cid):
+    try:
+        _pronta(pg, cid)
+    except Exception:
+        pg.screenshot(path=SAIDA / "erro.png")
+        print("ESTADO", pg.url, pg.evaluate("[document.querySelector('#veu').style.cssText,document.querySelector('#camera').hidden,document.querySelector('#camera').dataset.camera,document.visibilityState]"), erros[-3:])
+        raise
+
+
+def _pronta(pg, cid):
+    pg.wait_for_function("c=>{const r=document.querySelector('#camera');return !r.hidden&&r.dataset.camera===c&&+getComputedStyle(document.querySelector('#veu')).opacity<.02}", arg=cid, timeout=30000)
+
+
+def itens(pg, q=""):
+    return pg.evaluate("q=>fetch('/api/media'+q).then(r=>r.json()).then(r=>r.items)", q)
+
+
+def espera_itens(pg, n, q="", t=40):
+    fim = time.time() + t
+    while time.time() < fim:
+        i = itens(pg, q)
+        if len(i) >= n and all(x["state"] == "pronto" for x in i):
+            return i
+        pg.wait_for_timeout(300)
+    return itens(pg, q)
+
+
+def vaza(pg):   # nada passa da largura, e botoes visiveis nao se sobrepoem
+    return pg.evaluate("""()=>{const r=[],W=innerWidth,H=innerHeight;const v=[...document.querySelectorAll('#camera .b,#camera .modo,#camera .disparo')].filter(e=>e.offsetParent!==null&&getComputedStyle(e).opacity>.1);
+      const b=v.map(e=>[e.className,e.getBoundingClientRect()]);for(const [n,q] of b){if(q.left<-1||q.right>W+1||q.top<-1||q.bottom>H+1)r.push(n+' fora');if(Math.min(q.width,q.height)<44)r.push(n+' pequeno '+q.width+'x'+q.height)}
+      for(let i=0;i<b.length;i++)for(let j=i+1;j<b.length;j++){const a=b[i][1],c=b[j][1];if(a.left<c.right-1&&c.left<a.right-1&&a.top<c.bottom-1&&c.top<a.bottom-1)r.push(b[i][0]+' x '+b[j][0])}
+      const g=document.querySelector('#camera').classList.contains('grande');if(!g){const q=document.querySelector('#camera .visor').getBoundingClientRect();for(const [n,a] of b)if(a.left<q.right-1&&q.left<a.right-1&&a.top<q.bottom-1&&q.top<a.bottom-1)r.push(n+' sobre o visor')}return r}""")
+
+
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=ARGS, channel=os.environ.get("WM_CANAL", "chromium"))
+        pg = pagina(b, device_scale_factor=2)
+        pg.goto(U)
+        pg.wait_for_selector("form")
+        pg.fill("#username", "igor"); pg.fill("#password", "segredo1"); pg.fill("#de-novo", "outra999")
+        pg.click(".forte")
+        pg.wait_for_function("document.querySelector('.erro').textContent.includes('diferentes')")
+        ver("senhas diferentes avisam", True)
+        pg.screenshot(path=SAIDA / "01-entrar.png")
+        pg.fill("#de-novo", "segredo1"); pg.click(".forte")
+        pg.wait_for_selector(".ficha h2")
+        pg.wait_for_timeout(700)
+        ver("mesa com 8 cameras", pg.locator(".cam").count() == 8 and pg.inner_text(".ficha h2") == "Solara 35")
+        pg.screenshot(path=SAIDA / "02-mesa.png")
+
+        # mesa desliza com o dedo e segue o embalo
+        c = pg.context.new_cdp_session(pg)
+
+        def arrasta(x0, x1, y, passos=8, dt=12):
+            c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": y}]})
+            for i in range(1, passos + 1):
+                c.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x0 + (x1 - x0) * i / passos, "y": y}]})
+                pg.wait_for_timeout(dt)
+            c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        arrasta(330, 120, 400, 14, 25)
+        pg.wait_for_timeout(1000)
+        n1 = pg.locator(".cam.centro").get_attribute("data-i")
+        ver("arrastar desliza a mesa", int(n1) >= 1, n1)
+        ver("arrastar nao abre camera", "camera" not in pg.url)
+        for _ in range(9):
+            arrasta(330, 60, 400, 4, 8); pg.wait_for_timeout(350)
+        pg.wait_for_timeout(900)
+        ver("para na ultima", pg.inner_text(".ficha h2") == "Pixelito 4")
+        pg.screenshot(path=SAIDA / "03-mesa-fim.png")
+
+        # tocar na camera: escurece e volta a iluminar ja no visor
+        pg.evaluate("()=>{window.__v=[];const e=document.querySelector('#veu');const f=()=>{window.__v.push(+e.style.opacity||0);if(window.__v.length<400)requestAnimationFrame(f)};f()}")
+        pg.touchscreen.tap(206, 400)
+        camera_pronta(pg, "pixelito")
+        v = pg.evaluate("window.__v")
+        ver("escurece por completo e volta", max(v) > 0.98 and v[-1] < 0.05 and pg.url.endswith("#/camera/pixelito"), str((max(v), v[-1])))
+
+        # cada camera: visor vivo, botoes no lugar, foto no formato certo
+        esperado = {"solara": .75, "nocta": .75, "festa": .75, "instanta": 1440 * 1.14 / (1440 * 1.33), "ciberlux": .75, "fitacam": 4 / 3, "bobina": 4 / 3, "pixelito": 8 / 7}
+        for k, cid in enumerate(CAMS):
+            ir(pg, "#/camera/" + cid); camera_pronta(pg, cid); pg.wait_for_timeout(500)
+            viva = pg.evaluate("()=>{const c=document.querySelector('.imagem'),g=c.getContext('webgl'),p=new Uint8Array(4*64);g.readPixels(c.width/2-32,c.height/2,64,1,g.RGBA,g.UNSIGNED_BYTE,p);return new Set(p).size}")
+            ver(cid + ": visor vivo", viva > 3, viva)
+            ver(cid + ": botoes no lugar", vaza(pg) == [], vaza(pg))
+            pg.screenshot(path=SAIDA / ("1%d-%s.png" % (k, cid)))
+            with pg.expect_download(timeout=30000) as dl:
+                pg.click(".disparo")
+            ver(cid + ": foi para o celular", dl.value.suggested_filename.endswith(".jpg"), dl.value.suggested_filename)
+            f = espera_itens(pg, k + 1)
+            ver(cid + ": foto guardada no formato certo", len(f) == k + 1 and f[0]["camera"] == cid and abs(f[0]["width"] / f[0]["height"] - esperado[cid]) < .02, str(f[:1]))
+            pg.evaluate("i=>fetch('/media/'+i+'/file').then(r=>r.arrayBuffer()).then(b=>btoa(String.fromCharCode(...new Uint8Array(b).slice(0,4))))", f[0]["id"])
+            (SAIDA / ("foto-%s.jpg" % cid)).write_bytes(pg.request.get(U + "/media/%s/file" % f[0]["id"]).body())
+        pg.wait_for_timeout(700)
+        ver("miniatura da ultima foto", pg.locator(".ultima.tem").count() == 1)
+
+        # ajustes ao vivo e guardados na conta
+        ir(pg, "#/camera/instanta"); camera_pronta(pg, "instanta")
+        pg.click(".regular"); pg.wait_for_timeout(600)
+        pg.fill(".folha .campo input", "praia com a vó")
+        pg.locator(".folha input[type=range]").first.fill("40")
+        pg.wait_for_timeout(300)
+        pg.screenshot(path=SAIDA / "20-ajustes-camera.png")
+        pg.wait_for_timeout(600)
+        pr = pg.evaluate("fetch('/api/state').then(r=>r.json()).then(r=>r.user.prefs.cameras.instanta)")
+        ver("ajustes guardados na conta", pr["caption"] == "praia com a vó" and pr["mix"] == .4, str(pr))
+        pg.click(".fechar"); pg.wait_for_selector("dialog", state="detached", timeout=6000)
+        ver("folha fecha", True)
+
+        # tela cheia, temporizador, camera da frente
+        ir(pg, "#/camera/solara"); camera_pronta(pg, "solara")
+        pg.click(".cheia"); pg.wait_for_timeout(2500)
+        ver("tela cheia ocupa a largura", pg.evaluate("document.querySelector('.visor').getBoundingClientRect().width") == 412 and vaza(pg) == [], vaza(pg))
+        pg.screenshot(path=SAIDA / "21-tela-cheia.png")
+        pg.click(".cheia"); pg.click(".virar"); pg.wait_for_timeout(1500)
+        ver("camera da frente mostra o flash de tela", pg.locator(".flash").is_visible() and vaza(pg) == [], vaza(pg))
+        pg.click(".virar"); pg.wait_for_timeout(1500)
+        pg.click(".timer"); pg.click(".disparo"); pg.wait_for_timeout(700)
+        ver("contagem na tela", pg.inner_text(".conta") == "3")
+        espera_itens(pg, 9)
+        ver("temporizador tira a foto", len(itens(pg)) == 9)
+        pg.click(".timer"); pg.click(".timer")
+
+        # video com som, em pedacos
+        for q, cid in enumerate(("fitacam", "solara")):
+            ir(pg, "#/camera/" + cid); camera_pronta(pg, cid)
+            pg.click(".modo [data-m=video]"); pg.click(".disparo")
+            pg.wait_for_selector(".gravando", timeout=8000); pg.wait_for_timeout(7000)
+            pg.screenshot(path=SAIDA / ("22-gravando-%s.png" % cid))
+            with pg.expect_download(timeout=40000) as dl:
+                pg.click(".disparo")
+            nome = dl.value.suggested_filename
+            vd = espera_itens(pg, q + 1, "?kind=video")[0]
+            arq = SAIDA / nome
+            dl.value.save_as(arq)
+            inf = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:format=duration", "-of", "json", str(arq)], capture_output=True, text=True).stdout
+            inf = json.loads(inf)
+            tipos = sorted(s["codec_type"] for s in inf["streams"])
+            ver(cid + ": video com imagem e som", tipos == ["audio", "video"], str(inf))
+            ver(cid + ": duracao certa", 5.5 < float(inf["format"]["duration"]) < 12 and vd["camera"] == cid, inf["format"]["duration"])
+            print("  video:", nome, vd["width"], "x", vd["height"], [s["codec_name"] for s in inf["streams"]], round(vd["size"] / 1024), "KB")
+        pg.click(".modo [data-m=foto]")
+
+        # sair no meio da gravacao nao perde o video
+        pg.click(".modo [data-m=video]"); pg.click(".disparo"); pg.wait_for_selector(".gravando"); pg.wait_for_timeout(2500)
+        ir(pg, "#/mesa")
+        ver("sair da camera salva o video", len(espera_itens(pg, 3, "?kind=video")) == 3)
+        pg.wait_for_timeout(800)
+
+        # servidor cai: a foto espera e vai sozinha
+        ir(pg, "#/camera/nocta"); camera_pronta(pg, "nocta"); pg.click(".modo [data-m=foto]")
+        antes = len(itens(pg))
+        sv.kill(); sv.wait()
+        pg.click(".disparo"); pg.wait_for_function("document.querySelector('#envios').textContent.includes('1 foto esperando')", timeout=15000)
+        ver("sem servidor, a foto espera na fila", True)
+        pg.screenshot(path=SAIDA / "23-sem-conexao.png")
+        sv = sobe()
+        f = espera_itens(pg, antes + 1)
+        ver("voltou: a foto foi sozinha", len(f) == antes + 1, len(f))
+
+        # servidor cai no meio do video
+        pg.click(".modo [data-m=video]"); pg.click(".disparo"); pg.wait_for_selector(".gravando"); pg.wait_for_timeout(4000)
+        sv.kill(); sv.wait(); pg.wait_for_timeout(4000); sv = sobe()
+        pg.click(".disparo")
+        f = espera_itens(pg, 4, "?kind=video", 60)
+        ver("queda no meio do video: chega inteiro", len(f) == 4 and f[0]["duration"] > 6, str(f[:1]))
+        pg.wait_for_timeout(1500)
+        pg.click(".modo [data-m=foto]")
+
+        # galeria
+        ir(pg, "#/fotos"); pg.wait_for_selector(".item"); pg.wait_for_timeout(1500)
+        n = pg.locator(".item").count()
+        ver("galeria mostra tudo", n == len(itens(pg)) == 14, n)
+        pg.screenshot(path=SAIDA / "30-fotos.png")
+        pg.click(".chips [data-v=nocta]"); pg.wait_for_timeout(500)
+        ver("filtro por camera", pg.locator(".item").count() == 3, pg.locator(".item").count())   # 2 fotos e 1 video
+        pg.click(".chips [data-v='']"); pg.wait_for_timeout(500)
+        pg.locator(".item").nth(3).click(); pg.wait_for_selector("#visor:not([hidden]) .quadro img"); pg.wait_for_timeout(900)
+        pg.screenshot(path=SAIDA / "31-visor.png")
+        a = pg.url
+        arrasta(330, 60, 400, 6, 12); pg.wait_for_timeout(900)
+        ver("arrastar de lado troca a foto", pg.url != a and "/fotos/" in pg.url)
+        pg.click("#visor .apaga"); pg.wait_for_timeout(700)
+        ver("apagar mostra Desfazer", len(itens(pg)) == 13 and "Desfazer" in pg.inner_text("#avisos"))
+        pg.click("#avisos button"); pg.wait_for_timeout(700)
+        ver("desfazer devolve", len(itens(pg)) == 14)
+        arrasta(206, 206, 300, 1, 5)
+        c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 206, "y": 300}]})
+        for i in range(8):
+            c.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": 206, "y": 300 + i * 35}]}); pg.wait_for_timeout(12)
+        c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pg.wait_for_timeout(700)
+        ver("arrastar para baixo fecha", pg.url.endswith("#/fotos"), pg.url)
+        pg.click(".escolher"); pg.locator(".item").nth(0).click(); pg.locator(".item").nth(1).click(); pg.wait_for_timeout(300)
+        pg.screenshot(path=SAIDA / "32-selecionar.png")
+        ver("conta as selecionadas", pg.inner_text(".acoes span") == "2 selecionadas")
+        pg.click(".acoes .apaga"); pg.wait_for_timeout(600)
+        ver("apaga as duas", len(itens(pg)) == 12)
+
+        # contas
+        ir(pg, "#/contas"); pg.wait_for_selector(".pessoa"); pg.click(".nova"); pg.wait_for_timeout(600)
+        pg.fill(".folha [name=username]", "ana"); pg.click(".sorteia"); senha = pg.input_value(".folha [name=password]")
+        pg.screenshot(path=SAIDA / "33-nova-conta.png")
+        pg.click(".folha .forte"); pg.wait_for_timeout(900)
+        ver("ADM cria conta com senha sorteada", len(senha) == 10 and pg.locator(".pessoa").count() == 2 and senha in pg.inner_text("#avisos"))
+        pg.screenshot(path=SAIDA / "34-contas.png")
+        an = pagina(b, 360, 640); an.goto(U); an.wait_for_selector("form")
+        an.fill("#username", "ana"); an.fill("#password", "errada1"); an.click(".forte"); an.wait_for_function("document.querySelector('.erro').textContent.includes('incorretos')")
+        an.fill("#password", senha); an.click(".forte"); an.wait_for_selector(".ficha h2")
+        ver("ana entra e nao ve fotos do Igor", itens(an) == [])
+        ir(an, "#/ajustes"); an.wait_for_selector(".temas"); ver("ana nao ve Contas", an.locator("a[href='#/contas']").count() == 0)
+        for cid in CAMS:
+            ir(an, "#/camera/" + cid); camera_pronta(an, cid); an.wait_for_timeout(200); ver("360x640 " + cid, vaza(an) == [], vaza(an))
+        an.click(".virar"); an.wait_for_timeout(1200); ver("360x640 com flash", vaza(an) == [], vaza(an))
+        pg.locator(".pessoa").nth(1).click(); pg.wait_for_timeout(600); pg.screenshot(path=SAIDA / "35-editar-conta.png")
+        pg.locator(".folha [name=ativa]").click(); pg.wait_for_timeout(500)
+        ir(an, "#/fotos"); an.wait_for_selector("#entrar form", timeout=8000)
+        ver("desativada: volta para a entrada", True)
+        pg.click(".folha .apagar"); pg.wait_for_selector(".folha .perigo[disabled]"); pg.wait_for_timeout(500); pg.screenshot(path=SAIDA / "36-apagar.png")
+        pg.locator(".folha form input").fill("ana"); pg.click(".folha .perigo"); pg.wait_for_timeout(900)
+        ver("apaga a conta digitando o nome", pg.locator(".pessoa").count() == 1)
+
+        # temas, deitado, computador
+        for tema in ("branco", "preto", "macadamia"):
+            ir(pg, "#/ajustes"); pg.wait_for_selector(".temas"); pg.click("[data-t=%s]" % tema); pg.wait_for_timeout(600)
+            pg.screenshot(path=SAIDA / ("40-ajustes-%s.png" % tema)); ir(pg, "#/mesa"); pg.wait_for_timeout(700); pg.screenshot(path=SAIDA / ("41-mesa-%s.png" % tema))
+        ver("tema fica na conta", pg.evaluate("fetch('/api/state').then(r=>r.json()).then(r=>r.user.prefs.theme)") == "macadamia")
+        est = pg.context.storage_state()
+        for nome, w, h, t in (("deitado", 820, 375, True), ("deitado-pequeno", 640, 340, True), ("pc", 1366, 768, False), ("tablet", 834, 1112, True)):
+            q = pagina(b, w, h, t, storage_state=est); q.goto(U); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(700); q.screenshot(path=SAIDA / ("50-%s-mesa.png" % nome))
+            for cid in CAMS:
+                ir(q, "#/camera/" + cid); camera_pronta(q, cid); q.wait_for_timeout(300); ver(nome + " " + cid, vaza(q) == [], vaza(q))
+                if cid in ("solara", "fitacam", "festa"):
+                    q.screenshot(path=SAIDA / ("51-%s-%s.png" % (nome, cid)))
+            q.context.close()
+
+        # camera bloqueada: explica e deixa usar foto do aparelho
+        q = b.new_context(viewport={"width": 412, "height": 820}, storage_state=est, has_touch=True, is_mobile=True).new_page()
+        q.add_init_script("navigator.mediaDevices.getUserMedia=()=>Promise.reject(new DOMException('x','NotAllowedError'))")
+        q.goto(U + "/#/camera/festa"); q.wait_for_selector(".recado.on"); q.wait_for_timeout(1500)
+        q.screenshot(path=SAIDA / "60-bloqueada.png")
+        ver("camera bloqueada explica", "Libere a permissão" in q.inner_text(".recado"))
+        n = len(itens(q)); q.set_input_files("#camera input[type=file]", str(SAIDA / "foto-solara.jpg"))
+        ver("revela foto do celular", len(espera_itens(q, n + 1)) == n + 1)
+        b.close()
+    log = (D / "sv.log").read_text()
+    ver("servidor sem erro interno", "Traceback" not in log, log[-800:])
+    ver("pagina sem erro de JS", not erros, str(erros[:5]))
+finally:
+    sv.kill()
+print("%d OK / %d FALHA   telas em %s" % (OK, FALHA, SAIDA))
+sys.exit(1 if FALHA else 0)

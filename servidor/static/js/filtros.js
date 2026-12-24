@@ -1,0 +1,204 @@
+/* Filtros: um programa WebGL por camera, no aparelho. O mesmo codigo desenha o visor, a foto grande e o video,
+   entao o que se ve e o que sai. Medidas de grao, linha e borrao sao fracoes da imagem, nunca pixels da tela. */
+import { PALETAS } from './cameras.js';
+
+const VERT = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
+const BASE = `precision highp float;varying vec2 v;
+uniform sampler2D uTex,uSobre;uniform vec2 uRes;uniform vec4 uCorte;uniform float uT,uMix,uGrao,uSem,uTemSobre;uniform vec3 uPal[4];
+float asp(){return uRes.x/uRes.y;}
+vec3 am(vec2 p){return texture2D(uTex,uCorte.xy+clamp(p,.001,.999)*uCorte.zw).rgb;}
+float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float ru(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float luz(vec3 c){return dot(c,vec3(.299,.587,.114));}
+vec3 bor(vec2 p,float r){vec2 q=vec2(r/asp(),r);return (am(p+q*vec2(1,0))+am(p-q*vec2(1,0))+am(p+q*vec2(0,1))+am(p-q*vec2(0,1))
+ +am(p+q*vec2(.7,.7))+am(p-q*vec2(.7,.7))+am(p+q*vec2(.7,-.7))+am(p-q*vec2(.7,-.7)))*.125;}
+float vin(vec2 p,float a,float b){vec2 d=(p-.5)*vec2(min(asp(),1.4),min(1./asp(),1.4));return 1.-smoothstep(a,b,length(d));}
+vec3 curva(vec3 c,float k){return mix(c,c*c*(3.-2.*c),k);}
+float grao(vec2 p,float n,float quadro){vec2 q=p*vec2(asp(),1.)*n+quadro*vec2(37.1,17.7);return (ru(q)+ru(q*2.1+9.)-1.);}
+vec3 vaza(vec2 p,float s,float forca){float lado=h(vec2(s,3.))<.5?p.x:1.-p.x;float y=p.y*.8+h(vec2(s,5.))*3.;
+ float l=smoothstep(.34+.12*ru(vec2(y*2.4,s*9.)),0.,lado)*(.45+.55*ru(vec2(y*1.7,s*4.)));return vec3(1.,.42,.12)*l*forca;}
+vec4 sob(vec2 p){return uTemSobre>.5?texture2D(uSobre,p):vec4(0.);}
+`;
+const FIM = `void main(){vec3 o=am(v);vec3 c=mix(o,rev(v),uMix);vec4 s=sob(v);gl_FragColor=vec4(mix(clamp(c+gr(v)*uGrao,0.,1.),s.rgb,s.a),1.);}`;
+
+const REV = {
+  solara: `vec3 rev(vec2 p){vec3 c=am(p),b=bor(p,.012);c+=smoothstep(.6,1.,luz(b))*vec3(.13,.045,.0);
+   c=pow(max(c,0.),vec3(.9,.97,1.1));c=curva(c,.45);float l=luz(c);c=mix(vec3(l),c,1.14);
+   c+=mix(vec3(-.012,.012,.03),vec3(.05,.022,-.055),smoothstep(.1,.8,l));c=c*vec3(.95,.93,.88)+vec3(.045,.032,.028);
+   c*=mix(.74,1.,vin(p,.3,.86));if(h(vec2(uSem,1.))<.3)c+=vaza(p,uSem,.6)*(1.-c*.6);return c;}
+   vec3 gr(vec2 p){float l=luz(am(p));return vec3(grao(p,560.,floor(uT*18.)))*.2*(1.1-l);}`,
+  nocta: `vec3 rev(vec2 p){vec3 c=am(p),b=bor(p,.006);float l=dot(c,vec3(.44,.46,.1)),m=dot(b,vec3(.44,.46,.1));l+=(l-m)*.55;
+   l=pow(clamp(l,0.,1.),1.06);l=mix(l,l*l*(3.-2.*l),.82);l=l*.97+.012;l*=mix(.62,1.,vin(p,.28,.84));return vec3(l,l*.995,l*.98);}
+   vec3 gr(vec2 p){float l=luz(am(p));return vec3(grao(p,430.,floor(uT*18.)))*.3*(1.15-l);}`,
+  festa: `vec3 rev(vec2 p){vec2 d=p-.5;float r=dot(d,d);vec2 q=.5+d*(1.-.06*r);float f=smoothstep(.1,.5,r);
+   vec3 c=vec3(am(q+d*.012*r*3.).r,am(q).g,am(q-d*.012*r*3.).b);c=mix(c,bor(q,.009),f*.85);
+   c=curva(c,.75);float l=luz(c);c=mix(vec3(l),c,1.32);c+=mix(vec3(-.03,.035,.03),vec3(.05,.02,-.045),smoothstep(.12,.75,l));
+   c=c*vec3(.97,.96,.9)+vec3(.02,.03,.03);c*=mix(.36,1.,vin(p,.24,.8));if(h(vec2(uSem,1.))<.5)c+=vaza(p,uSem,.85)*(1.-c*.5);return c;}
+   vec3 gr(vec2 p){float l=luz(am(p));return (vec3(grao(p,400.,floor(uT*18.)))+vec3(.35,-.1,.3)*grao(p+3.,260.,floor(uT*18.)))*.21*(1.15-l);}`,
+  instanta: `vec3 rev(vec2 p){vec3 c=mix(am(p),bor(p,.006),.6);c+=smoothstep(.55,1.,luz(bor(p,.03)))*.07;float l=luz(c);c=mix(vec3(l),c,.74);
+   c=c*.76+.15;c+=mix(vec3(-.03,.03,.045),vec3(.07,.045,-.035),smoothstep(.15,.8,l));float n=ru(p*2.3+uSem*20.);c+=(n-.5)*vec3(.05,.02,-.05);
+   c*=mix(.8,1.,vin(p,.34,.78));return c;}
+   vec3 gr(vec2 p){return vec3(grao(p,330.,floor(uT*12.)))*.15;}`,
+  ciberlux: `vec3 rev(vec2 p){vec2 g=vec2(asp(),1.)*768.;vec2 q=(floor(p*g)+.5)/g;vec3 c=am(q),b=bor(q,.0045);c+=(c-b)*1.5;
+   vec2 k=vec2(asp(),1.)*96.;vec3 cr=am((floor(p*k)+.5)/k);float lc=luz(c);c=mix(c,vec3(lc)+(cr-vec3(luz(cr))),.45);
+   c=(c-.5)*1.2+.565;c=mix(vec3(luz(c)),c,1.2)*vec3(.96,1.,1.07);c+=smoothstep(.82,1.,luz(b))*.22;return clamp(c,0.,1.);}
+   vec3 gr(vec2 p){vec2 g=floor(p*vec2(asp(),1.)*420.);float q=floor(uT*24.);float s=1.15-luz(am(p));return (vec3(h(g+q),h(g+q+7.),h(g+q+13.))-.5)*.2*s;}`,
+  fitacam: `vec2 tre(vec2 p){float q=floor(uT*30.),l=floor(p.y*240.);float x=(h(vec2(l,q))-.5)*.0035+(ru(vec2(p.y*7.,uT*1.6))-.5)*.006;
+    float t=smoothstep(.955,.985,p.y);x+=t*(ru(vec2(l*.7,q))-.35)*.09;return vec2(p.x+x*uMix,p.y);}
+   vec3 yiq(vec3 c){return vec3(luz(c),dot(c,vec3(.596,-.274,-.322)),dot(c,vec3(.211,-.523,.312)));}
+   vec3 rgb(vec3 y){return vec3(y.x+.956*y.y+.621*y.z,y.x-.272*y.y-.647*y.z,y.x-1.106*y.y+1.703*y.z);}
+   vec3 fo(vec2 p){vec3 c=am(p);vec4 s=sob(p);return mix(c,s.rgb,s.a);}
+   vec3 rev(vec2 p){vec2 q=tre(p);q.y=(floor(q.y*480.)+.5)/480.;float d=.0022;vec3 a=yiq(fo(q)),b=yiq(fo(q-vec2(d,0))),e=yiq(fo(q+vec2(d,0)));
+    float y=a.x*.5+b.x*.25+e.x*.25;y+=(a.x-yiq(fo(q-vec2(.007,0))).x)*.35;vec2 cr=vec2(0.);for(int i=0;i<6;i++)cr+=yiq(fo(q-vec2(float(i)*.0045-.004,0.))).yz;cr/=6.;
+    vec3 c=rgb(vec3(y,cr*1.25));c=c*.88+.06;c*=.93+.07*sin(p.y*480.*3.14159);c+=vec3(.012,-.004,.03);
+    float t=smoothstep(.955,.985,p.y),q2=floor(uT*30.);c=mix(c,vec3(h(vec2(floor(p.x*160.),floor(p.y*240.)+q2))),t*.5);
+    float risco=step(.9994,h(vec2(floor(p.y*240.),q2)))*step(.62,ru(vec2(p.x*9.,q2)));c+=risco*.5;return c*mix(.8,1.,vin(p,.4,.9));}
+   vec3 gr(vec2 p){float q=floor(uT*30.);vec2 g=vec2(floor(p.x*210.),floor(p.y*480.));return (vec3(h(g+q))-.5)*.17+(vec3(h(g+q+5.),h(g+q+9.),h(g+q+2.))-.5)*.07;}`,
+  bobina: `vec3 rev(vec2 p){float q=floor(uT*18.);vec2 j=(vec2(h(vec2(q,1.)),h(vec2(q,2.)))-.5)*vec2(.0035,.006);vec2 s=p+j;
+    vec3 c=mix(am(s),bor(s,.006),.55);c+=smoothstep(.6,1.,luz(bor(s,.02)))*vec3(.12,.06,.02);c=curva(c,.55);float l=luz(c);c=mix(vec3(l),c,.9);
+    c=c*vec3(1.04,.94,.74)+vec3(.05,.028,.012);c*=.93+.1*h(vec2(q,4.));c*=mix(.4,1.,vin(p,.26,.76));
+    for(int i=0;i<3;i++){float f=float(i);vec2 o=vec2(h(vec2(q,10.+f)),h(vec2(q,20.+f)));float e=length((p-o)*vec2(asp(),1.)+vec2(ru(p*60.)-.5)*.012);
+     if(h(vec2(q,30.+f))<.45)c=mix(c,vec3(f<1.5?.05:.92),smoothstep(.007,.003,e)*.8);}
+    float rx=.2+.6*h(vec2(floor(uT*.7),8.));c+=smoothstep(.0014,.0,abs(p.x-rx-(ru(vec2(p.y*3.,q))-.5)*.004))*.16*step(.5,h(vec2(floor(uT*3.),9.)));
+    vec2 b=abs(p+j*.6-.5)*vec2(asp(),1.)-vec2(asp(),1.)*.5+vec2(.075);float bd=length(max(b,0.))-.055;return c*smoothstep(.006,-.004,bd);}
+   vec3 gr(vec2 p){float l=luz(am(p));return vec3(grao(p,230.,floor(uT*18.)),grao(p+5.,230.,floor(uT*18.)),grao(p+9.,230.,floor(uT*18.)))*.25*(1.1-l);}`,
+  pixelito: `float ba(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}
+   vec3 rev(vec2 p){vec2 g=vec2(128.,112.),c=floor(p*g);vec2 u=1./g;float l=0.;for(int y=0;y<3;y++)for(int x=0;x<3;x++)l+=luz(am((c+(vec2(x,y)+.5)/3.)*u));l/=9.;
+    float m=luz((am((c+vec2(-1.,.5))*u)+am((c+vec2(2.,.5))*u)+am((c+vec2(.5,-1.))*u)+am((c+vec2(.5,2.))*u))*.25);l+=(l-m)*.8;
+    l=(l-.5)*mix(.9,2.3,uMix)+.52;float d=ba(.25*c)*.0625+ba(.5*c)*.25+ba(c);l=clamp(l,0.,1.)*3.+d-.5;
+    return l<.5?uPal[0]:l<1.5?uPal[1]:l<2.5?uPal[2]:uPal[3];}`,
+};
+const FIM_PIX = 'void main(){vec4 s=sob(v);gl_FragColor=vec4(mix(rev(v),s.rgb,s.a),1.);}';
+const FIM_FITA = 'void main(){vec4 s=sob(v);vec3 o=mix(am(v),s.rgb,s.a);gl_FragColor=vec4(clamp(mix(o,rev(v),uMix)+gr(v)*uGrao,0.,1.),1.);}';
+
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+
+export class Laboratorio {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.prog = {};
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.perdido = true; });
+    canvas.addEventListener('webglcontextrestored', () => { this.perdido = false; this.prog = {}; this.montar(); });
+    this.montar();
+  }
+
+  montar() {
+    const gl = this.gl = this.canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('Este navegador não consegue desenhar os filtros (WebGL desligado).');
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      for (const [k, x] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+      return t; };
+    this.tex = tex(); this.sobre = tex(); this.sobreV = -1;
+  }
+
+  programa(id) {
+    if (this.prog[id]) return this.prog[id];
+    const gl = this.gl, p = gl.createProgram();
+    const fonte = BASE + REV[id] + (id === 'pixelito' ? FIM_PIX : id === 'fitacam' ? FIM_FITA : FIM);
+    for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, fonte]]) {
+      const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x);
+      if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error('Filtro ' + id + ': ' + gl.getShaderInfoLog(x));
+      gl.attachShader(p, x);
+    }
+    gl.linkProgram(p);
+    const u = {};
+    for (const k of ['uTex', 'uSobre', 'uRes', 'uCorte', 'uT', 'uMix', 'uGrao', 'uSem', 'uTemSobre', 'uPal']) u[k] = gl.getUniformLocation(p, k);
+    return (this.prog[id] = { p, u, a: gl.getAttribLocation(p, 'a') });
+  }
+
+  /* fonte: video/imagem/canvas; sw, sh: tamanho dela. o: { camera, w, h, espelho, zoom, t, semente, mix, grain, palette, sobre, sobreV } */
+  revelar(fonte, sw, sh, o) {
+    const gl = this.gl;
+    if (this.perdido || gl.isContextLost() || !sw || !sh) return false;
+    const c = this.canvas;
+    if (c.width !== o.w || c.height !== o.h) { c.width = o.w; c.height = o.h; }
+    gl.viewport(0, 0, o.w, o.h);
+    const { p, u, a } = this.programa(o.camera);
+    gl.useProgram(p);
+    gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, fonte);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.sobre);
+    if (o.sobre && this.sobreV !== o.sobreV) {
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o.sobre); this.sobreV = o.sobreV;
+    }
+    /* corte central no formato da camera, com zoom digital */
+    const alvo = o.w / o.h, tem = sw / sh, z = Math.max(1, o.zoom || 1);
+    let cw = tem > alvo ? alvo / tem : 1, ch = tem > alvo ? 1 : tem / alvo; cw /= z; ch /= z;
+    const x0 = (1 - cw) / 2, y0 = (1 - ch) / 2;
+    gl.uniform4f(u.uCorte, o.espelho ? x0 + cw : x0, y0, o.espelho ? -cw : cw, ch);
+    gl.uniform1i(u.uTex, 0); gl.uniform1i(u.uSobre, 1); gl.uniform2f(u.uRes, o.w, o.h);
+    gl.uniform1f(u.uT, o.t % 600); gl.uniform1f(u.uMix, o.mix ?? 1); gl.uniform1f(u.uGrao, o.grain ?? 0.5); gl.uniform1f(u.uSem, o.semente ?? 0.5);
+    gl.uniform1f(u.uTemSobre, o.sobre ? 1 : 0);
+    if (u.uPal) gl.uniform3fv(u.uPal, PALETAS[o.palette || 0].cores.flatMap(hex));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return true;
+  }
+}
+
+/* ------------------------------------------------------------ data e letreiros por cima da imagem */
+const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', "'": 'f', ' ': '' };
+function digitos(x, s, px, py, t, grosso = 1) {       // numeros de 7 tracos, como o relogio das cameras
+  const w = t * 0.52, e = t * 0.15, inc = (y) => (t - y) * 0.09;
+  x.lineCap = 'round'; x.lineWidth = e * grosso;
+  for (const ch of s) {
+    const seg = { a: [e, 0, w - e, 0], b: [w, e, w, t / 2 - e], c: [w, t / 2 + e, w, t - e], d: [e, t, w - e, t], e: [0, t / 2 + e, 0, t - e], f: [0, e, 0, t / 2 - e], g: [e, t / 2, w - e, t / 2] };
+    x.beginPath();
+    for (const k of SEG[ch] || '') { const [a, b, c, d] = seg[k]; x.moveTo(px + a + inc(b), py + b); x.lineTo(px + c + inc(d), py + d); }
+    x.stroke(); px += ch === "'" ? t * 0.3 : ch === ' ' ? t * 0.42 : t * 0.8;
+  }
+  return px;
+}
+const largura = (s, t) => [...s].reduce((q, ch) => q + (ch === "'" ? t * 0.3 : ch === ' ' ? t * 0.42 : t * 0.8), 0) - t * 0.28;
+const MES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+const dd = (v) => String(v).padStart(2, '0');
+
+/* devolve true se desenhou alguma coisa. est = { data: bool, quando: Date, gravando: bool, seg: numero } */
+export function letreiro(cv, camera, est) {
+  const x = cv.getContext('2d'), { width: W, height: H } = cv, m = Math.min(W, H);
+  x.clearRect(0, 0, W, H);
+  const q = est.quando;
+  if (camera === 'fitacam') {
+    const t = m * 0.062;
+    x.font = `700 ${t}px "Roboto Mono",ui-monospace,Menlo,monospace`; x.textBaseline = 'alphabetic';
+    const esc = (s, px, py, al = 'left') => { x.textAlign = al; x.fillStyle = 'rgba(0,0,0,.55)'; x.fillText(s, px + t * 0.07, py + t * 0.07); x.fillStyle = '#f6f6f2'; x.fillText(s, px, py); };
+    let fez = false;
+    if (est.gravando) {
+      const s = Math.floor(est.seg);
+      if (s % 2 === 0) { x.fillStyle = '#ff3b30'; x.beginPath(); x.arc(W * 0.075, H * 0.105, t * 0.3, 0, 7); x.fill(); }
+      esc('REC', W * 0.075 + t * 0.55, H * 0.105 + t * 0.34);
+      esc(`${Math.floor(s / 3600)}:${dd(Math.floor(s / 60) % 60)}:${dd(s % 60)}`, W * 0.94, H * 0.105 + t * 0.34, 'right'); fez = true;
+    }
+    if (est.data) { esc(`${dd(q.getHours())}:${dd(q.getMinutes())}`, W * 0.06, H * 0.835); esc(`${dd(q.getDate())} ${MES[q.getMonth()]} ${q.getFullYear()}`, W * 0.06, H * 0.91); fez = true; }
+    return fez;
+  }
+  if (!est.data) return false;
+  const s = `${dd(q.getDate())} ${dd(q.getMonth() + 1)} '${dd(q.getFullYear() % 100)}`, t = m * (camera === 'ciberlux' ? 0.046 : 0.038);
+  const px = W - largura(s, t) - m * 0.065, py = H - t - m * 0.06;
+  x.strokeStyle = 'rgba(70,14,0,.38)'; x.save(); x.translate(t * 0.05, t * 0.06); digitos(x, s, px, py, t, 1.9); x.restore();
+  x.shadowColor = 'rgba(255,60,0,.9)'; x.shadowBlur = t * 0.4; x.strokeStyle = '#ff7a1c'; digitos(x, s, px, py, t); digitos(x, s, px, py, t);
+  x.shadowBlur = 0; x.strokeStyle = '#ff8f2e'; digitos(x, s, px, py, t);
+  return true;
+}
+
+/* papel da Instanta: moldura branca com a legenda escrita a mao */
+export function papel(foto, legenda) {
+  const l = foto.width, m = Math.round(l * 0.07), pe = Math.round(l * 0.26), c = document.createElement('canvas');
+  c.width = l + 2 * m; c.height = l + m + pe;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f7f3ea'; x.fillRect(0, 0, c.width, c.height);
+  x.globalAlpha = 0.5;
+  for (let i = 0; i < 1600; i++) { x.fillStyle = i % 2 ? '#fffdf8' : '#ebe5d8'; x.fillRect(Math.random() * c.width, Math.random() * c.height, 1 + Math.random() * 2, 1 + Math.random() * 2); }
+  x.globalAlpha = 1;
+  x.drawImage(foto, m, m);
+  x.strokeStyle = 'rgba(40,30,20,.28)'; x.lineWidth = Math.max(1, l * 0.0016); x.strokeRect(m, m, l, l);
+  if (legenda) {
+    let t = l * 0.125; const f = (z) => `600 ${z}px Caveat,"Segoe Print","Bradley Hand",cursive`;
+    x.font = f(t); const w = x.measureText(legenda).width; if (w > l * 0.92) { t *= (l * 0.92) / w; x.font = f(t); }
+    x.fillStyle = '#2f3550'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(legenda, c.width / 2, l + m + pe * 0.47);
+  }
+  return c;
+}
