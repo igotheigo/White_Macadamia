@@ -12,6 +12,13 @@ Câmeras antigas em cima de uma mesa. A pessoa desliza a mesa, toca numa câmera
 | Fitacam 88 | Filmadora de fita, anos 80 | Linhas, cor escorrida, REC |
 | Bobina 8 | Película Super 8, anos 60 | Tremida, poeira, luz oscilando |
 | Pixelito 4 | Portátil, anos 90 | 128x112, quatro tons, quatro paletas |
+| Lambe-lambe 21 | Retrato de praça, anos 20 | Mostra o negativo e depois o retrato; margem com dedicatória |
+| Lunar 69 | Câmera de astronauta, anos 60 | Quadrada, contraste seco, grade de 5 x 5 cruzes |
+| Ferrótipo 56 | Chapa de metal, anos 1850 | Só enxerga o azul, borda irregular, manchas |
+| Fécula 07 | Primeira foto em cores, 1907 | Mosaico de pontos laranja, verdes e violeta |
+| Disquete 97 | Digital de disquete, anos 90 | 640x480, blocos de compressão, som de disquete |
+| Cassete 87 | Filmadora de brinquedo, anos 80 | 120x90 em preto e branco, 15 quadros por segundo |
+| Estúdio 74 | Câmera de TV, anos 70 | Luz forte deixa rastro de cometa, cores desalinhadas |
 
 As câmeras são desenhos originais, inspirados em cada época. Nenhuma marca é usada.
 

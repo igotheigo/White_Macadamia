@@ -9,7 +9,7 @@ export const salvaNoCelular = () => prefs().save_phone ?? toque();
 function clicar(href, nome) { const a = document.createElement('a'); a.href = href; a.download = nome || ''; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); }
 export const baixar = (m) => clicar(`/media/${m.id}/file?baixar=1`, '');
 export function baixarBlob(b, nome) { const u = URL.createObjectURL(b); clicar(u, nome); setTimeout(() => URL.revokeObjectURL(u), 60000); }
-const nomeDe = (camera, t, ext) => `${porId(camera).nome.replace(' ', '-')}_${new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-')}.${ext}`;
+const nomeDe = (camera, t, ext) => `${porId(camera).nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(' ', '-')}_${new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-')}.${ext}`;
 
 /* ---------------- fila de fotos */
 const memoria = new Map();                     // reserva se o aparelho nao deixar usar o IndexedDB

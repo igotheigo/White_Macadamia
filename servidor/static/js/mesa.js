@@ -29,7 +29,7 @@ export function criarMesa(raiz, abrir) {
   const m = new Mola(0, (x) => {              // x = indice (com fracao) que esta no centro
     cams.forEach((b, i) => { const d = i - x, p = Math.min(1, Math.abs(d)); b.style.transform = `translate3d(${d * passo}px,0,0) scale(${1 - 0.2 * p})`; b.style.visibility = Math.abs(d) * passo > W ? 'hidden' : ''; });
     enf.forEach((e, i) => { const d = (i + 0.5 - x) * passo; e.style.transform = `translate3d(${d}px,0,0)`; e.style.visibility = Math.abs(d) > W ? 'hidden' : ''; });
-    veios.style.transform = `translate3d(${-(((x * passo) % 720) + 720) % 720}px,0,0)`; janela.style.transform = `translate3d(${-x * passo * 0.06}px,0,0)`;
+    veios.style.transform = `translate3d(${-(((x * passo) % 720) + 720) % 720}px,0,0)`; janela.style.transform = `translate3d(${-x * passo * 0.025}px,0,0)`;
     mostrar(Math.max(0, Math.min(N - 1, Math.round(x))));
   });
   const ir = (i, o) => m.ir(Math.max(0, Math.min(N - 1, i)), { resposta: 0.42, ...o });

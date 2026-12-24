@@ -1,4 +1,4 @@
-/* As oito cameras: nome, epoca, formato e os dois desenhos de cada uma.
+/* As cameras: nome, epoca, formato e os dois desenhos de cada uma.
    frente = como ela aparece na mesa (viewBox 400x320, apoiada em y=300)
    corpo(L) = as costas da camera, desenhadas no tamanho exato da tela, em volta do visor
    Padrao de arte (vale para todas): formas chapadas, sem contorno, 3 tons por material (base, claro em cima, escuro embaixo),
@@ -84,6 +84,55 @@ const frentes = {
     + [[4, 4], [5, 4], [6, 4]].map(([x, y]) => `<rect x="${214 + x * 8}" y="${148 + y * 7.7}" width="8" height="7.7" fill="#95a673" shape-rendering="crispEdges"/>`).join('')
     + txt(214, 262, 15, 'pixelito', '#eafaf6', 'font-weight="800" letter-spacing="-.2"') + cir(300, 257, 5, '#ffd34d') + cir(285, 257, 5, '#f2647c')
     + lente(138, 200, 56, { anel: '#eafaf6', anel2: '#2c3a3a', vidro: '#5a4f8c' }),
+  lambe: () => ret(270, 96, 66, 176, 20, '#1f1d1c') + ret(292, 96, 12, 176, 6, '#34302e')
+    + ret(166, 78, 68, 12, 6, '#6b4a2c') + ret(172, 84, 8, 20, 3, '#6b4a2c') + ret(220, 84, 8, 20, 3, '#6b4a2c')
+    + ret(84, 100, 216, 188, 8, '#c08a52') + ret(84, 100, 216, 16, 8, '#d3a06a') + ret(84, 268, 216, 20, 8, '#a06f3e') + ret(84, 158, 216, 2.5, 0, '#a87643') + ret(84, 214, 216, 2.5, 0, '#a87643')
+    + [[84, 100], [282, 100], [84, 270], [282, 270]].map(([x, y]) => ret(x, y, 18, 18, 4, '#d9b25a') + cir(x + 9, y + 9, 2.6, '#8a6a2a')).join('')
+    + [[98, 124, -4, '#8d8a84'], [98, 176, 3, '#a19d95'], [246, 126, 4, '#a19d95'], [246, 180, -3, '#8d8a84']].map(([x, y, a, c]) => `<g transform="rotate(${a} ${x + 19} ${y + 24})">` + ret(x, y, 38, 46, 2, '#fbf6ea') + ret(x + 4, y + 4, 30, 36, 1, c) + cir(x + 19, y + 18, 7, '#4b4844') + cam(`M${x + 7} ${y + 40}Q${x + 8} ${y + 27} ${x + 19} ${y + 27}T${x + 31} ${y + 40}Z`, '#4b4844') + cir(x + 19, y + 2, 2.4, '#c9533a') + '</g>').join('')
+    + ret(148, 146, 88, 88, 10, '#8a5b31') + lente(192, 190, 40, { anel: '#d9b25a', anel2: '#a8823a', vidro: '#4c5a4a' })
+    + ret(76, 286, 232, 14, 6, '#6b4a2c'),
+
+  lunar: () => ret(150, 266, 100, 34, 8, '#8f959c') + ret(150, 290, 100, 10, 5, '#6f757c') + ret(172, 262, 56, 16, 4, '#767c83')
+    + ret(92, 86, 216, 178, 16, '#d7dade') + ret(92, 86, 216, 22, 11, '#eceef0') + ret(92, 242, 216, 22, 11, '#b3b8be')
+    + ret(74, 118, 24, 112, 8, '#b3b8be') + ret(302, 118, 24, 112, 8, '#b3b8be') + ret(80, 132, 6, 84, 3, '#979da4') + ret(314, 132, 6, 84, 3, '#979da4')
+    + ret(120, 72, 44, 18, 5, '#b3b8be') + ret(236, 74, 50, 16, 5, '#e8703f')
+    + txt(104, 126, 11, 'LUNAR', '#4a4f55', 'font-weight="700" letter-spacing=".8"') + txt(104, 140, 12, '69', '#e8703f', 'font-weight="800"')
+    + [[284, 122], [284, 226], [112, 226]].map(([x, y]) => cam(`M${x - 6} ${y}h12M${x} ${y - 6}v12`, 'none', 'stroke="#4a4f55" stroke-width="1.8"')).join('')
+    + ret(112, 172, 26, 14, 5, '#5a5f66') + ret(262, 172, 26, 14, 5, '#5a5f66') + lente(200, 180, 70, { anel: '#5a5f66', anel2: '#25272b', vidro: '#3b4f7d' }),
+
+  ferrotipo: () => ret(66, 278, 268, 22, 6, '#4a2417') + ret(66, 278, 268, 6, 3, '#6a3524') + ret(94, 268, 212, 12, 3, '#d1a94e')
+    + ret(92, 66, 216, 206, 8, '#5c2c1c') + ret(92, 66, 216, 14, 7, '#7a3f2a') + ret(92, 256, 216, 16, 7, '#43200f')
+    + ret(110, 86, 180, 166, 6, '#7d2430') + ret(122, 97, 156, 144, 5, '#651b26') + ret(134, 108, 132, 122, 5, '#7d2430') + ret(144, 117, 112, 104, 4, '#5c2c1c')
+    + [[92, 66], [284, 66], [92, 248], [284, 248]].map(([x, y]) => ret(x, y, 24, 24, 5, '#d1a94e') + cir(x + 12, y + 12, 3, '#80602a')).join('')
+    + cir(82, 168, 13, '#d1a94e') + cir(82, 168, 6, '#9a7830') + cir(318, 168, 13, '#d1a94e') + cir(318, 168, 6, '#9a7830')
+    + lente(200, 169, 62, { anel: '#e0bb62', anel2: '#a8823a', vidro: '#5d4a34' }) + ret(184, 98, 32, 14, 4, '#e0bb62') + cir(200, 105, 3, '#80602a'),
+
+  fecula: () => { const T = ['#e06a34', '#5f9a4e', '#6f5aa8'];
+    const pontos = Array.from({ length: 78 }, (_, i) => cir(103 + (i % 26) * 7.8, 249 + Math.floor(i / 26) * 8.4, 3.3, T[(i * 7 + Math.floor(i / 5) * 2 + (i % 4)) % 3])).join('');
+    return ret(152, 66, 96, 26, 8, '#b9bcc0') + ret(162, 72, 76, 14, 4, '#2b3a33') + ret(80, 88, 240, 212, 14, '#2f5145') + ret(80, 88, 240, 20, 10, '#3e6758') + ret(80, 276, 240, 24, 12, '#233f35')
+      + ret(92, 238, 216, 36, 6, '#f4ecd9') + pontos + ret(66, 140, 18, 70, 7, '#8a5a34') + ret(316, 140, 18, 70, 7, '#8a5a34')
+      + txt(98, 128, 15, 'Fécula', '#f4ecd9', 'font-weight="600" font-style="italic"') + cir(290, 124, 9, '#d3d5d8') + cir(290, 124, 4, '#233f35')
+      + lente(200, 170, 54, { anel: '#d3d5d8', anel2: '#8f9499', vidro: '#7a4d63' }); },
+
+  disquete: () => ret(76, 92, 96, 76, 6, '#2c4fa3') + ret(96, 92, 52, 30, 3, '#c9ced6') + ret(126, 96, 12, 22, 2, '#6d7480') + ret(88, 130, 72, 38, 3, '#f1ead8')
+    + ret(220, 104, 60, 22, 8, '#8f8ba3') + ret(56, 122, 288, 178, 22, '#b7b3c7') + ret(56, 122, 288, 24, 12, '#ccc9d9') + ret(56, 276, 288, 24, 12, '#9792ab')
+    + ret(74, 144, 100, 12, 4, '#4a475a') + cir(188, 150, 5, '#5fc46a') + flash(206, 134, 44, 22, 6)
+    + ret(74, 170, 86, 90, 10, '#a5a0b7') + Array.from({ length: 6 }, (_, i) => ret(84, 182 + i * 11, 66, 4, 2, '#8f8ba3')).join('') + txt(76, 292, 13, 'disquete 97', '#fbfafd', 'font-weight="700" letter-spacing="-.1"')
+    + lente(252, 214, 60, { anel: '#6b677c', anel2: '#4a475a', vidro: '#3d5f6d' }),
+
+  cassete: () => ret(268, 104, 88, 40, 14, '#f3b33d') + ret(340, 98, 20, 52, 9, '#d8952a') + cam('M212 252H266L278 292Q279 300 270 300H216Q208 300 209 292Z', '#f3b33d') + ret(198, 256, 16, 28, 7, '#e0573e') + ret(202, 292, 82, 8, 4, '#d8952a')
+    + ret(104, 96, 212, 160, 26, '#6c5bb8') + ret(104, 96, 212, 24, 12, '#8272cc') + ret(104, 232, 212, 24, 12, '#57489b')
+    + ret(52, 126, 64, 92, 14, '#2e2846') + ret(36, 116, 28, 112, 12, '#f3b33d') + ret(76, 138, 6, 68, 3, '#453d64') + ret(92, 138, 6, 68, 3, '#453d64')
+    + ret(136, 132, 158, 92, 12, '#2e2846') + ret(148, 144, 134, 68, 7, '#efe7d6') + ret(148, 144, 134, 18, 7, '#e0573e') + ret(168, 170, 94, 28, 14, '#2e2846')
+    + cir(186, 184, 10, '#efe7d6') + cir(244, 184, 10, '#efe7d6') + cir(186, 184, 4, '#2e2846') + cir(244, 184, 4, '#2e2846') + ret(204, 178, 22, 12, 2, '#7a5236') + cir(298, 112, 5, '#e0573e'),
+
+  estudio: () => ret(176, 60, 48, 20, 7, '#3a3632') + ret(184, 64, 32, 12, 5, '#e0473e')
+    + ret(154, 262, 92, 26, 6, '#4b4640') + ret(120, 284, 160, 16, 7, '#2f2b27')
+    + ret(80, 78, 240, 188, 16, '#e3d6bd') + ret(80, 78, 240, 20, 10, '#f1e8d5') + ret(80, 246, 240, 20, 10, '#c7b797')
+    + ret(80, 206, 240, 9, 0, '#d9772f') + ret(80, 217, 240, 9, 0, '#c2502f') + ret(80, 228, 240, 9, 0, '#8a3a2a')
+    + ret(60, 120, 22, 84, 8, '#4b4640') + ret(318, 120, 22, 84, 8, '#4b4640') + cir(71, 140, 6, '#d9772f') + cir(329, 140, 6, '#d9772f')
+    + ret(128, 104, 144, 144, 14, '#3a3632') + ret(136, 112, 128, 128, 10, '#26231f') + lente(200, 176, 58, { anel: '#4b4640', anel2: '#5f5951', vidro: '#4f3f70' })
+    + cir(104, 126, 15, '#fffaf0') + txt(104, 132.5, 19, '2', '#3a3632', 'font-weight="800" text-anchor="middle"') + txt(286, 131, 11, '74', '#8a3a2a', 'font-weight="800"'),
 };
 
 /* ---------------------------------------------------------------- costas (visao da camera)
@@ -140,10 +189,61 @@ const corpos = {
     const furos = s && s.h > 40 ? Array.from({ length: 15 }, (_, i) => cir(W / 2 - 24 + (i % 5) * 12, s.y + s.h / 2 - 12 + Math.floor(i / 5) * 12, 3, '#358a84')).join('') : '';
     return ret(0, 0, W, H, 0, '#45a7a0') + ret(0, 0, W, topo, 0, '#5fbfb7') + (L.deitado ? '' : ret(0, H - 14, W, 14, 0, '#358a84')) + furos
       + moldura(v, 18, 10, '#2c3a3a') + cir(v.x - 8, v.y + v.h / 2, 3, '#f2647c') + placa(L, 'pixelito 4', '#0f3f3b', 'font-weight="800" letter-spacing="-.2"', 18); },
+  lambe: (L) => { const { W, H, visor: v, topo } = L; const t = Math.max(3, Math.round(W / 130));
+    const tabuas = Array.from({ length: t }, (_, i) => ret((W / t) * (i + 1) - 1.5, topo, 3, H, 0, '#a87643')).join('');
+    const canto = (x, y) => ret(x, y, 26, 26, 5, '#d9b25a') + parafuso(x + 13, y + 13);
+    return ret(0, 0, W, H, 0, '#c08a52') + tabuas + ret(0, 0, W, topo, 0, '#6b4a2c') + ret(0, topo - 4, W, 4, 0, '#553820') + (L.deitado ? '' : ret(0, H - 16, W, 16, 0, '#a06f3e'))
+      + moldura(v, 13, 8, '#8a5b31') + moldura(v, 7, 6, '#1f1d1c') + (L.deitado ? '' : canto(v.x - 18, v.y - 18) + canto(v.x + v.w - 8, v.y - 18) + canto(v.x - 18, v.y + v.h - 8) + canto(v.x + v.w - 8, v.y + v.h - 8) + moldura(v, 4, 4, '#1f1d1c'))
+      + placa(L, 'Lambe-lambe', '#f6e6c4', 'font-weight="600" font-style="italic"', 18); },
+
+  lunar: (L) => { const { W, H, visor: v, topo, sobra: s } = L;
+    const cruz = (x, y, r = 7) => cam(`M${n(x - r)} ${n(y)}h${2 * r}M${n(x)} ${n(y - r)}v${2 * r}`, 'none', 'stroke="#8f959c" stroke-width="2"');
+    const my = s ? s.y + s.h / 2 : 0;
+    return ret(0, 0, W, H, 0, '#d7dade') + ret(0, 0, W, topo, 0, '#eceef0') + ret(0, topo - 4, W, 4, 0, '#b3b8be') + (L.deitado ? '' : ret(0, H - 16, W, 16, 0, '#b3b8be'))
+      + (s && s.h > 44 ? [0, 1, 2, 3, 4].map((i) => cruz(W / 2 - 60 + i * 30, my)).join('') + ret(W / 2 - 138, my - 11, 46, 22, 5, '#e8703f') + ret(W / 2 + 92, my - 11, 46, 22, 5, '#e8703f') : '')
+      + moldura(v, 13, 9, '#b3b8be') + moldura(v, 9, 7, '#25272b') + placa(L, 'LUNAR 69', '#4a4f55', 'font-weight="700" letter-spacing="2.4"'); },
+
+  ferrotipo: (L) => { const { W, H, visor: v, topo } = L;
+    const canto = (x, y) => ret(x, y, 30, 30, 6, '#d1a94e') + parafuso(x + 15, y + 15);
+    return ret(0, 0, W, H, 0, '#5c2c1c') + Array.from({ length: Math.ceil(H / 62) }, (_, i) => ret(0, topo + 24 + i * 62, W, 2.5, 0, '#512515')).join('')
+      + ret(0, 0, W, topo, 0, '#43200f') + ret(0, topo - 5, W, 5, 0, '#d1a94e') + (L.deitado ? '' : ret(0, H - 14, W, 14, 0, '#43200f'))
+      + moldura(v, 15, 6, '#7d2430') + moldura(v, 11, 5, '#651b26') + moldura(v, 6, 4, '#1c0f0a')
+      + (L.deitado ? '' : canto(v.x - 20, v.y - 20) + canto(v.x + v.w - 10, v.y - 20) + canto(v.x - 20, v.y + v.h - 10) + canto(v.x + v.w - 10, v.y + v.h - 10) + moldura(v, 4, 4, '#1c0f0a'))
+      + placa(L, 'Ferrótipo', '#ecd08a', 'font-weight="500" font-style="italic" letter-spacing=".4"', 18); },
+
+  fecula: (L) => { const { W, H, visor: v, topo } = L; const T = ['#e06a34', '#5f9a4e', '#6f5aa8'];
+    const px = 9, col = Math.ceil(W / px), y0 = topo - 1;
+    const pontos = Array.from({ length: col * 2 }, (_, i) => cir((i % col) * px + 4.5, y0 + 5 + Math.floor(i / col) * 8, 3.4, T[(i * 7 + Math.floor(i / 5) * 2 + (i % 4)) % 3])).join('');
+    return trama('tr-fecula', '<rect width="9" height="9" fill="#2f5145"/><circle cx="2" cy="3" r="1.3" fill="#2a493e"/><circle cx="6.5" cy="7" r="1.3" fill="#2a493e"/>', 9)
+      + ret(0, 0, W, H, 0, 'url(#tr-fecula)') + ret(0, 0, W, topo, 0, '#3e6758') + ret(0, y0, W, 18, 0, '#f4ecd9') + pontos + (L.deitado ? '' : ret(0, H - 16, W, 16, 0, '#233f35'))
+      + moldura(v, 12, 9, '#8a5a34') + moldura(v, 8, 7, '#14201b') + placa(L, 'Fécula 07', '#f4ecd9', 'font-weight="600" font-style="italic"', 18); },
+
+  disquete: (L) => { const { W, H, visor: v, topo, sobra: s } = L; let d = '';
+    if (s && s.h > 54) { const w = Math.min(210, W * 0.52), x = (W - w) / 2, my = s.y + s.h / 2;
+      d = ret(x - 16, my - 28, w + 32, 56, 11, '#9792ab') + ret(x, my - 14, w, 14, 4, '#33303f') + ret(x + 16, my - 10, w - 32, 6, 2, '#2c4fa3') + `<circle class="led" cx="${n(x + w - 6)}" cy="${n(my + 13)}" r="4.5" fill="#6d7a5e"/>` + txt(x, my + 17, 11.5, '3½ pol. · 1,44 MB', '#f3f1f8', 'font-weight="600" letter-spacing=".3"'); }
+    return ret(0, 0, W, H, 0, '#b7b3c7') + ret(0, 0, W, topo, 0, '#ccc9d9') + ret(0, topo - 3, W, 3, 0, '#9f9ab2') + (L.deitado ? '' : ret(0, H - 14, W, 14, 0, '#9792ab')) + d
+      + moldura(v, 15, 11, '#8f8ba3') + moldura(v, 10, 7, '#26242f') + placa(L, 'disquete 97', '#403c52', 'font-weight="700" letter-spacing="-.1"', 17); },
+
+  cassete: (L) => { const { W, H, visor: v, topo, sobra: s } = L; let k = '';
+    if (s && s.h > 62) { const h = Math.min(108, s.h - 8), w = Math.min(W * 0.6, h * 1.95), x = (W - w) / 2, y = s.y + (s.h - h) / 2, r = h * 0.13, cy = y + h * 0.6;
+      const carr = (cx) => `<g class="carretel" style="transform-origin:${n(cx)}px ${n(cy)}px">` + cir(cx, cy, r, '#efe7d6') + [0, 120, 240].map((a) => ret(cx - r * 0.12, cy - r * 0.95, r * 0.24, r * 0.45, 1, '#2e2846', `transform="rotate(${a} ${n(cx)} ${n(cy)})"`)).join('') + '</g>';
+      k = ret(x - 10, y - 8, w + 20, h + 16, 14, '#2e2846') + ret(x, y, w, h, 7, '#efe7d6') + ret(x, y, w, h * 0.26, 7, '#e0573e') + ret(x + w * 0.2, cy - r * 1.5, w * 0.6, r * 3, r * 1.5, '#2e2846') + carr(x + w * 0.33) + carr(x + w * 0.67) + ret(x + w * 0.44, cy - r * 0.7, w * 0.12, r * 1.4, 2, '#7a5236') + txt(x + 10, y + h * 0.2, Math.min(13, h * 0.15), 'lado A', '#fff6ee', 'font-weight="700"'); }
+    return ret(0, 0, W, H, 0, '#6c5bb8') + ret(0, 0, W, topo, 0, '#8272cc') + ret(0, topo - 4, W, 4, 0, '#f3b33d') + (L.deitado ? '' : ret(0, H - 14, W, 14, 0, '#57489b')) + k
+      + moldura(v, 17, 18, '#f3b33d') + moldura(v, 11, 13, '#2e2846') + placa(L, 'cassete 87', '#fff', 'font-weight="800" letter-spacing="-.3"', 19); },
+
+  estudio: (L) => { const { W, H, visor: v, topo, sobra: s } = L; let p = '';
+    if (s && s.h > 62) { const my = s.y + s.h / 2, a = Math.min(W - 48, 360), x = (W - a) / 2;
+      p = ret(x, my - 25, a * 0.36, 50, 7, '#3a3632') + ret(x + 6, my - 19, a * 0.36 - 12, 38, 4, '#f4ead2') + cam(`M${n(x + 16)} ${n(my + 10)}Q${n(x + a * 0.18)} ${n(my - 16)} ${n(x + a * 0.36 - 16)} ${n(my + 10)}`, 'none', 'stroke="#c2502f" stroke-width="2.5"') + cam(`M${n(x + a * 0.18)} ${n(my + 15)}L${n(x + a * 0.25)} ${n(my - 11)}`, 'none', 'stroke="#3a3632" stroke-width="2.5" stroke-linecap="round"')
+        + [0, 1].map((i) => cir(x + a * (0.47 + i * 0.13), my, 17, '#c7b797') + cir(x + a * (0.47 + i * 0.13), my, 13, '#4b4640') + ret(x + a * (0.47 + i * 0.13) - 1.5, my - 12, 3, 11, 1.5, '#f1e8d5', `transform="rotate(${i * 70 - 30} ${n(x + a * (0.47 + i * 0.13))} ${n(my)})"`)).join('')
+        + `<rect class="tally" x="${n(x + a * 0.71)}" y="${n(my - 17)}" width="${n(a * 0.29)}" height="34" rx="8" fill="#5a2620"/>` + txt(x + a * 0.855, my + 5.5, 14, 'NO AR', '#ffe9df', 'text-anchor="middle" font-weight="800" letter-spacing="1.2"'); }
+    const yf = L.deitado ? H - 34 : H - L.base - 6;
+    return ret(0, 0, W, H, 0, '#e3d6bd') + ret(0, 0, W, topo, 0, '#f1e8d5') + ret(0, topo - 3, W, 3, 0, '#c7b797') + (s || L.deitado ? ret(0, yf - 24, W, 8, 0, '#d9772f') + ret(0, yf - 14, W, 8, 0, '#c2502f') + ret(0, yf - 4, W, 8, 0, '#8a3a2a') : '') + p
+      + moldura(v, 16, 13, '#4b4640') + moldura(v, 10, 11, '#1d1a17') + placa(L, 'ESTÚDIO 74', '#4b4640', 'font-weight="800" letter-spacing="2"', 14); },
 };
 
 /* ---------------------------------------------------------------- ficha de cada uma
    formato: [em pe, deitado] (largura / altura). foto/video = lado maior em pixels. ajustes = o que aparece em "Ajustes da camera".
+   quadros = quadros por segundo (padrao 30). memoria = o filtro usa o quadro anterior. revela = mostra o negativo antes do retrato.
    pele: cores dos botoes na visao da camera. */
 export const CAMERAS = [
   { id: 'solara', nome: 'Solara 35', epoca: 'Filme colorido, anos 70', texto: 'Dourado de fim de tarde, grão fino e uma ou outra entrada de luz.',
@@ -170,6 +270,27 @@ export const CAMERAS = [
   { id: 'pixelito', nome: 'Pixelito 4', epoca: 'Portátil de bolso, anos 90', texto: 'Quatro tons, pontinhos grandes e nada mais.',
     formato: [8 / 7, 8 / 7], foto: 1280, video: 1024, ajustes: ['palette', 'mix'], padrao: { mix: 0.5, palette: 0 },
     pele: { botao: '#2c3a3a', icone: '#eafaf6', disparo: '#e8703f', anel: '#2c3a3a', texto: '#eafaf6', topo: '#0f3f3b' } },
+  { id: 'lambe', nome: 'Lambe-lambe 21', epoca: 'Retrato de praça, anos 20', texto: 'A foto nasce em negativo e vira retrato dentro do caixote.',
+    formato: [3 / 4, 4 / 3], foto: 2048, video: 1280, revela: true, ajustes: ['mix', 'grain', 'caption'], padrao: { mix: 1, grain: 0.4, caption: '' },
+    pele: { botao: '#4a321d', icone: '#f6e6c4', disparo: '#d9b25a', anel: '#4a321d', texto: '#2f1d0e', topo: '#f6e6c4' } },
+  { id: 'lunar', nome: 'Lunar 69', epoca: 'Câmera de astronauta, anos 60', texto: 'Quadrada, preto profundo e a grade de cruzes finas.',
+    formato: [1, 1], foto: 2048, video: 1080, ajustes: ['mix', 'grain'], padrao: { mix: 1, grain: 0.35 },
+    pele: { botao: '#5a5f66', icone: '#fff', disparo: '#e8703f', anel: '#5a5f66', texto: '#4a4f55', topo: '#4a4f55' } },
+  { id: 'ferrotipo', nome: 'Ferrótipo 56', epoca: 'Chapa de metal, anos 1850', texto: 'Só enxerga o azul: o céu clareia, a pele e as sardas escurecem.',
+    formato: [3 / 4, 4 / 3], foto: 2048, video: 1280, ajustes: ['mix', 'grain'], padrao: { mix: 1, grain: 0.4 },
+    pele: { botao: '#2c140b', icone: '#ecd08a', disparo: '#d1a94e', anel: '#2c140b', texto: '#ecd08a', topo: '#ecd08a' } },
+  { id: 'fecula', nome: 'Fécula 07', epoca: 'Primeira foto em cores, 1907', texto: 'Cor feita de pontinhos laranja, verdes e violeta, como pintura.',
+    formato: [3 / 4, 4 / 3], foto: 2048, video: 1280, ajustes: ['mix', 'grain'], padrao: { mix: 1, grain: 0.4 },
+    pele: { botao: '#14201b', icone: '#f4ecd9', disparo: '#d3d5d8', anel: '#8a5a34', texto: '#f4ecd9', topo: '#f4ecd9' } },
+  { id: 'disquete', nome: 'Disquete 97', epoca: 'Digital de disquete, anos 90', texto: '640 por 480, quadradinhos de compressão e o barulho do disquete.',
+    formato: [4 / 3, 4 / 3], foto: 1280, video: 960, ajustes: ['mix', 'grain'], padrao: { mix: 1, grain: 0.4 },
+    pele: { botao: '#4a475a', icone: '#f3f1f8', disparo: '#e4e2ec', anel: '#4a475a', texto: '#403c52', topo: '#403c52' } },
+  { id: 'cassete', nome: 'Cassete 87', epoca: 'Filmadora de brinquedo, anos 80', texto: 'Vídeo em preto e branco gravado em fita de música.',
+    formato: [4 / 3, 4 / 3], foto: 960, video: 960, quadros: 15, ajustes: ['mix', 'grain'], padrao: { mix: 1, grain: 0.5 },
+    pele: { botao: '#2e2846', icone: '#fff', disparo: '#e0573e', anel: '#2e2846', texto: '#fff', topo: '#fff' } },
+  { id: 'estudio', nome: 'Estúdio 74', epoca: 'Câmera de TV, anos 70', texto: 'Luz forte deixa rastro quando se mexe. Brilha no vídeo.',
+    formato: [4 / 3, 4 / 3], foto: 1440, video: 960, memoria: true, ajustes: ['mix', 'grain'], padrao: { mix: 1, grain: 0.4 },
+    pele: { botao: '#3a3632', icone: '#f1e8d5', disparo: '#e0473e', anel: '#3a3632', texto: '#3a3632', topo: '#4b4640' } },
 ].map((c) => ({ ...c, frente: `<svg viewBox="0 0 400 320" aria-hidden="true" focusable="false">${frentes[c.id]()}</svg>`, corpo: corpos[c.id] }));
 
 export const PALETAS = [

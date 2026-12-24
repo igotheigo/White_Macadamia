@@ -27,7 +27,9 @@ HERE = Path(__file__).resolve().parent
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
 ID_RE = re.compile(r"^[0-9a-f]{20}$")
 CAMERAS = {"solara": "Solara-35", "nocta": "Nocta-M", "festa": "Festa-27", "instanta": "Instanta-70",
-           "ciberlux": "Ciberlux-3.2", "fitacam": "Fitacam-88", "bobina": "Bobina-8", "pixelito": "Pixelito-4"}
+           "ciberlux": "Ciberlux-3.2", "fitacam": "Fitacam-88", "bobina": "Bobina-8", "pixelito": "Pixelito-4",
+           "lambe": "Lambe-lambe-21", "lunar": "Lunar-69", "ferrotipo": "Ferrotipo-56", "fecula": "Fecula-07", "disquete": "Disquete-97",
+           "cassete": "Cassete-87", "estudio": "Estudio-74"}
 THEMES = ("macadamia", "branco", "preto")
 GB = 1024 ** 3
 MAX_FOTO = 40 * 1024 * 1024

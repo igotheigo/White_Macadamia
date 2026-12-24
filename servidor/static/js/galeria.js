@@ -126,7 +126,7 @@ export class Visor {
   async mandar() {
     const m = this.m;
     try {
-      const b = await (await fetch(`/media/${m.id}/file`)).blob(), f = new File([b], `${porId(m.camera).nome.replace(' ', '-')}.${m.ext}`, { type: b.type });
+      const b = await (await fetch(`/media/${m.id}/file`)).blob(), f = new File([b], `${porId(m.camera).nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(' ', '-')}.${m.ext}`, { type: b.type });
       if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else { baixar(m); aviso('Este navegador não compartilha direto. Baixei no aparelho.'); }
     } catch (e) { if (e.name !== 'AbortError') aviso('Não consegui compartilhar.'); }
   }

@@ -31,3 +31,11 @@ Também pedido: a foto vai para o celular (baixa sozinha; dá para desligar nos 
 - Achados nos testes: o navegador engole o primeiro "click" logo depois de um arrasto (a mesa agora abre a câmera ao levantar o dedo); alguns Chrome gravam H.264 dentro de webm (o servidor vira mp4 sem recomprimir a imagem).
 - NÃO verificado em aparelho real: câmera e microfone do Moto G56, Hermit, flash do aparelho, fluidez dos filtros no celular, download automático.
 - PRÓXIMO: Igor instalar na VM e testar no Chrome e no Hermit. Depois: cartão no Homer, PhotoPrism (se quiser).
+
+### 24/12/2026 - versão 2: mais sete câmeras
+- Pesquisa de 15 ideias (`white-macadamia/IDEIAS-DE-CAMERAS.md`, no projeto do Claude). Igor escolheu: Lambe-lambe, Lunar, Ferrótipo, Fécula, Disquete, Cassete e Estúdio 74. Ficaram de fora por enquanto: Noz, Cabine, Linha de chegada, Sequência, Quatro olhos, Panorâmica, Infravermelha e 9 em 1.
+- Entram depois das oito primeiras, na mesma mesa: 15 no total.
+- Efeitos próprios: revelação do negativo (3 s, o toque pula, a foto já está sendo enviada), dedicatória no Lambe-lambe, rastro de cometa no Estúdio (a foto herda o rastro do visor), 15 quadros por segundo no Cassete, luz e som de disquete, rolos da fita girando e "NO AR" aceso na gravação.
+- O vídeo do Lambe-lambe sai sem a margem de papel, como o da Instanta.
+- Corrigido: ir direto de uma câmera para outra deixava a revelação da anterior aberta.
+- A versão 1 não chegou a ser instalada; o bloco novo já instala tudo.

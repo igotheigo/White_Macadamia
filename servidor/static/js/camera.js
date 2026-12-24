@@ -1,7 +1,7 @@
 /* A visao da camera: o corpo desenhado em volta do visor, os botoes, a foto e o video. */
 import { $, Mola, S, aviso, api, duracao, el, elastico, espera, esc, folha, guardarPrefs, ic, prefs, reduz } from './nucleo.js';
 import { CAMERAS, PALETAS, porId } from './cameras.js';
-import { Laboratorio, letreiro, papel } from './filtros.js';
+import { Laboratorio, letreiro, papel, retrato } from './filtros.js';
 import { EnvioVideo, fotoNova } from './envio.js';
 
 const par = (v) => Math.max(2, Math.round(v / 2) * 2);
@@ -43,8 +43,9 @@ export class Camera {
 
   /* ---------------- abrir e fechar */
   async abrir(id) {
+    this.fechar();                               // veio direto de outra camera: encerra gravacao e revelacao dela
     this.c = porId(id); this.aberta = true; this.zoom = 1; this.escala = 1; this.novaSemente();
-    this.raiz.dataset.camera = id;
+    this.raiz.dataset.camera = id; this.ultT = 0;
     for (const [k, v] of Object.entries(this.c.pele)) this.raiz.style.setProperty('--' + k, v);
     this.canvas.style.imageRendering = id === 'pixelito' ? 'pixelated' : '';
     $('meta[name=theme-color]').content = getComputedStyle(this.raiz).getPropertyValue('--anel').trim() || '#000';
@@ -54,7 +55,7 @@ export class Camera {
     this.pintar(); this.arrumar(false);
     await Promise.race([this.ligar(), espera(1500)]);
   }
-  fechar() { if (!this.aberta) return; this.aberta = false; this.contando = 0; this.parar(); this.desligar(); this.folha?.fechar(); }
+  fechar() { if (!this.aberta) return; this.aberta = false; this.contando = 0; this.pular?.(); this.parar(); this.desligar(); this.folha?.fechar(); }
 
   aj() { return { ...this.c.padrao, ...((prefs().cameras || {})[this.c.id] || {}) }; }
   novaSemente() { this.semente = Math.random(); }
@@ -163,8 +164,10 @@ export class Camera {
     };
     this.raf = requestAnimationFrame(passo);
   }
-  desenhar(t) {
+  desenhar(t, forcar) {
     if (!this.lab || !this.L) return;
+    if (this.c.quadros && !forcar && t - this.ultT < 1 / this.c.quadros - 0.008) return;      // brinquedo de fita: poucos quadros por segundo
+    this.ultT = t;
     const c = this.c, v = this.L.visor, a = this.aj(), f = this.fixo ? this.fixo.w / this.fixo.h : c.formato[this.L.deitado ? 1 : 0];
     let w, h;
     if (this.fixo) ({ w, h } = this.fixo);
@@ -174,7 +177,7 @@ export class Camera {
     const est = { data: !!a.date, quando: agora, gravando: !!this.rec, seg }, chave = [c.id, w, h, a.date, agora.getMinutes(), this.rec ? Math.floor(seg) : ''].join();
     if (chave !== this.chave) { this.chave = chave; if (this.sobre.width !== w || this.sobre.height !== h) { this.sobre.width = w; this.sobre.height = h; } this.temSobre = letreiro(this.sobre, c.id, est); this.sobreV++; }
     try {
-      this.lab.revelar(this.video, this.video.videoWidth, this.video.videoHeight, { camera: c.id, w, h, espelho: this.lado === 'user', zoom: this.zoom, t, semente: this.semente, ...a, sobre: this.temSobre ? this.sobre : null, sobreV: this.sobreV });
+      this.lab.revelar(this.video, this.video.videoWidth, this.video.videoHeight, { camera: c.id, w, h, espelho: this.lado === 'user', zoom: this.zoom, t, semente: this.semente, ...a, sobre: this.temSobre ? this.sobre : null, sobreV: this.sobreV, memoria: !!c.memoria });
     } catch (e) { cancelAnimationFrame(this.raf); this.recado(e.message, false); }
     if (this.rec) this.q('.rec span').textContent = duracao(Math.floor(seg));
   }
@@ -193,6 +196,7 @@ export class Camera {
 
   /* ---------------- disparo */
   async disparar() {
+    this.pular?.();                            // retrato ainda revelando: some e ja tira a proxima
     if (this.rec) { this.parar(); return; }
     if (this.contando) { this.contando = 0; this.q('.conta').textContent = ''; this.pintar(); return; }
     if (this.ocupada || !this.stream || !this.raf) return;
@@ -224,13 +228,15 @@ export class Camera {
     const s = document.createElement('canvas'); s.width = w; s.height = h;
     const tem = letreiro(s, c.id, { data: !!a.date, quando: new Date(t) });
     this.v2 = (this.v2 || 0) + 1;
-    const ok = this.lab2.revelar(fonte, sw, sh, { camera: c.id, w, h, espelho, zoom, t: Math.random() * 500, semente: this.semente, ...a, sobre: tem ? s : null, sobreV: this.v2 });
+    const ok = this.lab2.revelar(fonte, sw, sh, { camera: c.id, w, h, espelho, zoom, t: Math.random() * 500, semente: this.semente, ...a, sobre: tem ? s : null, sobreV: this.v2, memoria: c.memoria && zoom === this.zoom && !formato ? this.canvas : null });
     if (!ok) throw new Error('Tente de novo.');
     let sai = this.lab2.canvas;
-    if (c.id === 'instanta') { await document.fonts.load('600 40px Caveat', a.caption || 'a').catch(() => {}); sai = papel(sai, (a.caption || '').trim()); }
+    if (c.id === 'instanta' || c.id === 'lambe') { await document.fonts.load('600 40px Caveat', a.caption || 'a').catch(() => {}); sai = (c.id === 'lambe' ? retrato : papel)(sai, (a.caption || '').trim()); }
     const blob = await new Promise((r) => sai.toBlob(r, 'image/jpeg', 0.92));
     if (!blob) throw new Error('O aparelho ficou sem memória.');
-    this.novaSemente(); this.voar(blob);
+    this.novaSemente();
+    if (c.id === 'disquete') this.disquete();
+    if (c.revela) this.banho(blob).then(() => { if (this.aberta) this.voar(blob); }); else this.voar(blob);
     await fotoNova(blob, c.id, t);
   }
   async deArquivo(arq) {
@@ -239,6 +245,27 @@ export class Camera {
       q.width = Math.round(b.width * m); q.height = Math.round(b.height * m); q.getContext('2d').drawImage(b, 0, 0, q.width, q.height);
       const [pe, dt] = this.c.formato; await this.foto(q, q.width, q.height, { formato: q.width > q.height ? dt : pe }); aviso(`Foto revelada na ${this.c.nome}.`);
     } catch { aviso('Não consegui abrir essa foto.'); }
+  }
+
+  /* lambe-lambe: primeiro o negativo, depois o retrato. A foto ja esta sendo enviada; toque para pular */
+  banho(blob) {
+    this.pular?.();
+    const u = URL.createObjectURL(blob), e = el(`<div class="banho"><img src="${u}" alt=""><span>Negativo</span></div>`), i = $('img', e), r = $('span', e);
+    this.q('.visor').append(e);
+    return new Promise((ok) => {
+      const dur = reduz() ? 1400 : 3000;
+      const a = i.animate([{ filter: 'invert(1) sepia(.35) brightness(.35)', offset: 0 }, { filter: 'invert(1) sepia(.35) brightness(.95)', offset: 0.18 }, { filter: 'invert(1) sepia(.35) brightness(.95)', offset: 0.5 },
+        { filter: 'invert(0) sepia(0) brightness(.55)', offset: 0.505 }, { filter: 'invert(0) sepia(0) brightness(1)', offset: 0.8 }, { filter: 'none', offset: 1 }], { duration: dur, fill: 'both' });
+      const troca = setTimeout(() => { r.textContent = 'Retrato'; }, dur * 0.5);
+      const fim = () => { if (this.pular !== fim) return; this.pular = null; clearTimeout(troca); a.cancel(); e.remove(); URL.revokeObjectURL(u); ok(); };
+      this.pular = fim; a.onfinish = fim; e.addEventListener('pointerdown', (q) => { q.stopPropagation(); fim(); });
+    });
+  }
+  /* o disquete rangendo enquanto grava, com a luzinha */
+  disquete() {
+    clearTimeout(this.led); this.raiz.classList.add('salvando'); this.led = setTimeout(() => this.raiz.classList.remove('salvando'), 1700);
+    this.som((A, t) => { for (let i = 0; i < 13; i++) { const d = 0.15 + i * 0.105 + (i % 4 === 3 ? 0.05 : 0), o = A.createOscillator(), g = A.createGain(); o.type = 'square'; o.frequency.setValueAtTime(i % 4 === 3 ? 92 : 138, t + d); o.frequency.exponentialRampToValueAtTime(60, t + d + 0.05);
+      g.gain.setValueAtTime(0.035, t + d); g.gain.exponentialRampToValueAtTime(0.0004, t + d + 0.055); o.connect(g).connect(A.destination); o.start(t + d); o.stop(t + d + 0.06); } });
   }
 
   /* a foto sai do visor e vai para o canto, para onde ela realmente foi guardada */
@@ -261,7 +288,7 @@ export class Camera {
   clique() {
     const l = this.q('.lamina'); l.classList.remove('on'); void l.offsetWidth; l.classList.add('on');
     navigator.vibrate?.(18);
-    const k = CAMERAS.indexOf(this.c), digital = this.c.id === 'ciberlux' || this.c.id === 'pixelito';
+    const k = CAMERAS.indexOf(this.c) % 8, digital = ['ciberlux', 'pixelito', 'disquete'].includes(this.c.id);
     this.som((A, t) => {
       if (digital) { for (const [f, d] of this.c.id === 'pixelito' ? [[988, 0], [1319, 0.07]] : [[2100, 0], [2100, 0.09]]) { const o = A.createOscillator(), g = A.createGain(); o.type = this.c.id === 'pixelito' ? 'square' : 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.05, t + d); g.gain.exponentialRampToValueAtTime(0.0005, t + d + 0.06); o.connect(g).connect(A.destination); o.start(t + d); o.stop(t + d + 0.07); } return; }
       for (const [d, vol, tom] of [[0, 0.5, 2600 - k * 220], [0.055 + k * 0.006, 0.34, 1500 - k * 90]]) {
@@ -284,7 +311,7 @@ export class Camera {
     this.ocupada = false;
     if (!this.aberta || !this.raf || !mime) { som?.getTracks().forEach((t) => t.stop()); if (!mime) aviso('Este navegador não grava vídeo. Abra no Chrome.'); return; }
     const c = this.c, [w, h] = c.id === 'pixelito' ? [1024, 896] : this.tam(c.video, c.formato[this.L.deitado ? 1 : 0]);
-    this.fixo = { w, h }; this.desenhar(performance.now() / 1000);
+    this.fixo = { w, h }; this.desenhar(performance.now() / 1000, true);
     const s = this.canvas.captureStream(30); som?.getAudioTracks().forEach((t) => s.addTrack(t));
     let r;
     try { r = new MediaRecorder(s, { mimeType: mime, videoBitsPerSecond: 6_000_000, audioBitsPerSecond: 128_000 }); }
@@ -315,9 +342,9 @@ export class Camera {
       i.oninput = () => { $('output', l).textContent = i.value + '%'; i.style.setProperty('--p', i.value + '%'); muda(k, i.value / 100); }; return l; };
     for (const k of c.ajustes) {
       if (k === 'mix') corpo.append(regua(k, c.id === 'pixelito' ? 'Contraste' : 'Intensidade'));
-      if (k === 'grain') corpo.append(regua(k, { fitacam: 'Chiado', ciberlux: 'Ruído' }[c.id] || 'Granulado'));
+      if (k === 'grain') corpo.append(regua(k, { fitacam: 'Chiado', ciberlux: 'Ruído', disquete: 'Ruído', cassete: 'Chiado', estudio: 'Chiado', fecula: 'Pontinhos' }[c.id] || 'Granulado'));
       if (k === 'date') { const l = el(`<label class="chave"><span>Data na foto</span><input type="checkbox" role="switch" ${a.date ? 'checked' : ''}></label>`); $('input', l).onchange = (e) => muda('date', e.target.checked); corpo.append(l); }
-      if (k === 'caption') { const l = el(`<label class="campo"><span>Legenda escrita no papel</span><input maxlength="40" autocomplete="off" placeholder="Ex.: domingo no parque" value="${esc(a.caption || '')}"></label>`); $('input', l).oninput = (e) => muda('caption', e.target.value); corpo.append(l); }
+      if (k === 'caption') { const l = el(`<label class="campo"><span>Legenda escrita no papel</span><input maxlength="40" autocomplete="off" placeholder="Ex.: ${c.id === 'lambe' ? 'lembrança da praça' : 'domingo no parque'}" value="${esc(a.caption || '')}"></label>`); $('input', l).oninput = (e) => muda('caption', e.target.value); corpo.append(l); }
       if (k === 'palette') { const l = el(`<div class="paletas" role="radiogroup" aria-label="Cores">${PALETAS.map((p, i) => `<button type="button" role="radio" aria-checked="${i === (a.palette || 0)}" data-i="${i}"><i>${p.cores.map((x) => `<b style="background:${x}"></b>`).join('')}</i>${p.nome}</button>`).join('')}</div>`);
         l.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; muda('palette', +b.dataset.i); l.querySelectorAll('button').forEach((q) => q.setAttribute('aria-checked', q === b)); }; corpo.append(l); }
     }

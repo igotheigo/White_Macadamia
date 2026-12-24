@@ -21,7 +21,8 @@ subprocess.run(["ffmpeg", "-v", "error", "-y", *fonte, "-vf", "crop=1280:960:x='
 PORTA = 8793
 U = "http://127.0.0.1:%d" % PORTA
 OK = FALHA = 0
-CAMS = ["solara", "nocta", "festa", "instanta", "ciberlux", "fitacam", "bobina", "pixelito"]
+CAMS = ["solara", "nocta", "festa", "instanta", "ciberlux", "fitacam", "bobina", "pixelito", "lambe", "lunar", "ferrotipo", "fecula", "disquete", "cassete", "estudio"]
+N = len(CAMS)
 
 
 def ver(nome, cond, extra=""):
@@ -111,7 +112,7 @@ try:
         pg.fill("#de-novo", "segredo1"); pg.click(".forte")
         pg.wait_for_selector(".ficha h2")
         pg.wait_for_timeout(700)
-        ver("mesa com 8 cameras", pg.locator(".cam").count() == 8 and pg.inner_text(".ficha h2") == "Solara 35")
+        ver("mesa com todas as cameras", pg.locator(".cam").count() == N and pg.inner_text(".ficha h2") == "Solara 35")
         pg.screenshot(path=SAIDA / "02-mesa.png")
 
         # mesa desliza com o dedo e segue o embalo
@@ -128,36 +129,56 @@ try:
         n1 = pg.locator(".cam.centro").get_attribute("data-i")
         ver("arrastar desliza a mesa", int(n1) >= 1, n1)
         ver("arrastar nao abre camera", "camera" not in pg.url)
-        for _ in range(9):
+        for _ in range(16):
             arrasta(330, 60, 400, 4, 8); pg.wait_for_timeout(350)
         pg.wait_for_timeout(900)
-        ver("para na ultima", pg.inner_text(".ficha h2") == "Pixelito 4")
+        ver("para na ultima", pg.inner_text(".ficha h2") == "Estúdio 74")
         pg.screenshot(path=SAIDA / "03-mesa-fim.png")
 
         # tocar na camera: escurece e volta a iluminar ja no visor
         pg.evaluate("()=>{window.__v=[];const e=document.querySelector('#veu');const f=()=>{window.__v.push(+e.style.opacity||0);if(window.__v.length<400)requestAnimationFrame(f)};f()}")
         pg.touchscreen.tap(206, 400)
-        camera_pronta(pg, "pixelito")
+        camera_pronta(pg, "estudio")
         v = pg.evaluate("window.__v")
-        ver("escurece por completo e volta", max(v) > 0.98 and v[-1] < 0.05 and pg.url.endswith("#/camera/pixelito"), str((max(v), v[-1])))
+        ver("escurece por completo e volta", max(v) > 0.98 and v[-1] < 0.05 and pg.url.endswith("#/camera/estudio"), str((max(v), v[-1])))
 
         # cada camera: visor vivo, botoes no lugar, foto no formato certo
-        esperado = {"solara": .75, "nocta": .75, "festa": .75, "instanta": 1440 * 1.14 / (1440 * 1.33), "ciberlux": .75, "fitacam": 4 / 3, "bobina": 4 / 3, "pixelito": 8 / 7}
+        esperado = {"solara": .75, "nocta": .75, "festa": .75, "instanta": 1440 * 1.14 / (1440 * 1.33), "ciberlux": .75, "fitacam": 4 / 3, "bobina": 4 / 3, "pixelito": 8 / 7,
+                    "lambe": 1008 / 1308, "lunar": 1, "ferrotipo": .75, "fecula": .75, "disquete": 4 / 3, "cassete": 4 / 3, "estudio": 4 / 3}
         for k, cid in enumerate(CAMS):
             ir(pg, "#/camera/" + cid); camera_pronta(pg, cid); pg.wait_for_timeout(500)
             viva = pg.evaluate("()=>{const c=document.querySelector('.imagem'),g=c.getContext('webgl'),p=new Uint8Array(4*64);g.readPixels(c.width/2-32,c.height/2,64,1,g.RGBA,g.UNSIGNED_BYTE,p);return new Set(p).size}")
             ver(cid + ": visor vivo", viva > 3, viva)
             ver(cid + ": botoes no lugar", vaza(pg) == [], vaza(pg))
-            pg.screenshot(path=SAIDA / ("1%d-%s.png" % (k, cid)))
+            pg.screenshot(path=SAIDA / ("1-%s.png" % cid))
             with pg.expect_download(timeout=30000) as dl:
                 pg.click(".disparo")
             ver(cid + ": foi para o celular", dl.value.suggested_filename.endswith(".jpg"), dl.value.suggested_filename)
             f = espera_itens(pg, k + 1)
+            if cid == "lambe":
+                ver("lambe: comeca no negativo", pg.inner_text(".banho span") == "Negativo")
+                pg.screenshot(path=SAIDA / "2-negativo.png")
+                pg.wait_for_function("document.querySelector('.banho span').textContent==='Retrato'", timeout=8000)
+                pg.screenshot(path=SAIDA / "2-retrato.png")
+                pg.wait_for_selector(".banho", state="detached", timeout=8000)
+                with pg.expect_download(timeout=30000):
+                    pg.click(".disparo")
+                pg.wait_for_selector(".banho"); pg.locator(".banho").dispatch_event("pointerdown")
+                ver("lambe: toque pula a revelacao", pg.locator(".banho").count() == 0)
+                extra = espera_itens(pg, k + 2)
+                ver("lambe: segunda foto", len(extra) == k + 2)
+                pg.evaluate("i=>fetch('/api/media/delete',{method:'POST',headers:{'X-WM':'1','Content-Type':'application/json'},body:JSON.stringify({ids:[i]})})", extra[0]["id"])
             ver(cid + ": foto guardada no formato certo", len(f) == k + 1 and f[0]["camera"] == cid and abs(f[0]["width"] / f[0]["height"] - esperado[cid]) < .02, str(f[:1]))
             pg.evaluate("i=>fetch('/media/'+i+'/file').then(r=>r.arrayBuffer()).then(b=>btoa(String.fromCharCode(...new Uint8Array(b).slice(0,4))))", f[0]["id"])
             (SAIDA / ("foto-%s.jpg" % cid)).write_bytes(pg.request.get(U + "/media/%s/file" % f[0]["id"]).body())
         pg.wait_for_timeout(700)
         ver("miniatura da ultima foto", pg.locator(".ultima.tem").count() == 1)
+
+        # estudio 74: luz forte que anda deixa rastro; nas outras, nao
+        cauda = pg.evaluate("""async()=>{const {Laboratorio}=await import('/js/filtros.js');const r={};for(const c of ['estudio','solara']){const cv=document.createElement('canvas'),L=new Laboratorio(cv),f=document.createElement('canvas');f.width=320;f.height=240;const x=f.getContext('2d');
+          for(let i=0;i<12;i++){x.fillStyle='#181818';x.fillRect(0,0,320,240);x.fillStyle='#fff';x.beginPath();x.arc(60+i*15,120,13,0,7);x.fill();L.revelar(f,320,240,{camera:c,w:320,h:240,t:i/30,semente:.9,mix:1,grain:0,memoria:c==='estudio'});}
+          const g=cv.getContext('webgl'),p=new Uint8Array(4);g.readPixels(165,120,1,1,g.RGBA,g.UNSIGNED_BYTE,p);r[c]=p[0]}return r}""")
+        ver("estudio deixa rastro de cometa, solara nao", cauda["estudio"] > 120 and cauda["solara"] < 90, cauda)
 
         # ajustes ao vivo e guardados na conta
         ir(pg, "#/camera/instanta"); camera_pronta(pg, "instanta")
@@ -172,6 +193,14 @@ try:
         pg.click(".fechar"); pg.wait_for_selector("dialog", state="detached", timeout=6000)
         ver("folha fecha", True)
 
+        # ir direto de uma camera para outra encerra a revelacao da anterior
+        ir(pg, "#/camera/lambe"); camera_pronta(pg, "lambe"); antes = len(itens(pg)); pg.click(".disparo"); pg.wait_for_selector(".banho")
+        ir(pg, "#/camera/nocta"); camera_pronta(pg, "nocta")
+        ver("trocar de camera encerra a revelacao", pg.locator(".banho").count() == 0)
+        extra = espera_itens(pg, antes + 1)
+        ver("e a foto nao se perde", len(extra) == antes + 1 and extra[0]["camera"] == "lambe")
+        pg.evaluate("i=>fetch('/api/media/delete',{method:'POST',headers:{'X-WM':'1','Content-Type':'application/json'},body:JSON.stringify({ids:[i]})})", extra[0]["id"])
+
         # tela cheia, temporizador, camera da frente
         ir(pg, "#/camera/solara"); camera_pronta(pg, "solara")
         pg.click(".cheia"); pg.wait_for_timeout(2500)
@@ -182,12 +211,12 @@ try:
         pg.click(".virar"); pg.wait_for_timeout(1500)
         pg.click(".timer"); pg.click(".disparo"); pg.wait_for_timeout(700)
         ver("contagem na tela", pg.inner_text(".conta") == "3")
-        espera_itens(pg, 9)
-        ver("temporizador tira a foto", len(itens(pg)) == 9)
+        espera_itens(pg, N + 1)
+        ver("temporizador tira a foto", len(itens(pg)) == N + 1)
         pg.click(".timer"); pg.click(".timer")
 
         # video com som, em pedacos
-        for q, cid in enumerate(("fitacam", "solara")):
+        for q, cid in enumerate(("fitacam", "cassete")):
             ir(pg, "#/camera/" + cid); camera_pronta(pg, cid)
             pg.click(".modo [data-m=video]"); pg.click(".disparo")
             pg.wait_for_selector(".gravando", timeout=8000); pg.wait_for_timeout(7000)
@@ -210,6 +239,7 @@ try:
         pg.click(".modo [data-m=video]"); pg.click(".disparo"); pg.wait_for_selector(".gravando"); pg.wait_for_timeout(2500)
         ir(pg, "#/mesa")
         ver("sair da camera salva o video", len(espera_itens(pg, 3, "?kind=video")) == 3)
+        T = N + 6      # todas + temporizador + 3 videos + foto na fila + video da queda
         pg.wait_for_timeout(800)
 
         # servidor cai: a foto espera e vai sozinha
@@ -235,7 +265,7 @@ try:
         # galeria
         ir(pg, "#/fotos"); pg.wait_for_selector(".item"); pg.wait_for_timeout(1500)
         n = pg.locator(".item").count()
-        ver("galeria mostra tudo", n == len(itens(pg)) == 14, n)
+        ver("galeria mostra tudo", n == len(itens(pg)) == T, n)
         pg.screenshot(path=SAIDA / "30-fotos.png")
         pg.click(".chips [data-v=nocta]"); pg.wait_for_timeout(500)
         ver("filtro por camera", pg.locator(".item").count() == 3, pg.locator(".item").count())   # 2 fotos e 1 video
@@ -246,9 +276,9 @@ try:
         arrasta(330, 60, 400, 6, 12); pg.wait_for_timeout(900)
         ver("arrastar de lado troca a foto", pg.url != a and "/fotos/" in pg.url)
         pg.click("#visor .apaga"); pg.wait_for_timeout(700)
-        ver("apagar mostra Desfazer", len(itens(pg)) == 13 and "Desfazer" in pg.inner_text("#avisos"))
+        ver("apagar mostra Desfazer", len(itens(pg)) == T - 1 and "Desfazer" in pg.inner_text("#avisos"))
         pg.click("#avisos button"); pg.wait_for_timeout(700)
-        ver("desfazer devolve", len(itens(pg)) == 14)
+        ver("desfazer devolve", len(itens(pg)) == T)
         arrasta(206, 206, 300, 1, 5)
         c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 206, "y": 300}]})
         for i in range(8):
@@ -259,7 +289,7 @@ try:
         pg.screenshot(path=SAIDA / "32-selecionar.png")
         ver("conta as selecionadas", pg.inner_text(".acoes span") == "2 selecionadas")
         pg.click(".acoes .apaga"); pg.wait_for_timeout(600)
-        ver("apaga as duas", len(itens(pg)) == 12)
+        ver("apaga as duas", len(itens(pg)) == T - 2)
 
         # contas
         ir(pg, "#/contas"); pg.wait_for_selector(".pessoa"); pg.click(".nova"); pg.wait_for_timeout(600)
@@ -294,7 +324,7 @@ try:
             q = pagina(b, w, h, t, storage_state=est); q.goto(U); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(700); q.screenshot(path=SAIDA / ("50-%s-mesa.png" % nome))
             for cid in CAMS:
                 ir(q, "#/camera/" + cid); camera_pronta(q, cid); q.wait_for_timeout(300); ver(nome + " " + cid, vaza(q) == [], vaza(q))
-                if cid in ("solara", "fitacam", "festa"):
+                if cid in ("solara", "fitacam", "festa", "estudio", "lambe", "cassete"):
                     q.screenshot(path=SAIDA / ("51-%s-%s.png" % (nome, cid)))
             q.context.close()
 
