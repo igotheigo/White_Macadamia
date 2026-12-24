@@ -23,7 +23,7 @@ export class Galeria {
     ch.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.filtro = b.dataset.v; ch.querySelectorAll('button').forEach((q) => q.setAttribute('aria-checked', q === b)); this.carregar(); };
     $('.escolher', raiz).onclick = () => this.selecionar(!this.sel);
     $('.apaga', raiz).onclick = () => { const l = [...this.sel]; if (l.length) { this.apagar(l); this.selecionar(false); } };
-    $('.baixa', raiz).onclick = async () => { const l = this.itens.filter((m) => this.sel.has(m.id)); this.selecionar(false); for (const m of l) { baixar(m); await new Promise((r) => setTimeout(r, 500)); } };
+    $('.baixa', raiz).onclick = async () => { const l = this.itens.filter((m) => this.sel.has(m.id)); this.selecionar(false); aviso(l.length === 1 ? 'Baixando no aparelho.' : `Baixando ${l.length} no aparelho.`); for (const m of l) { baixar(m); await new Promise((r) => setTimeout(r, 500)); } };
     this.grade.onclick = (e) => {
       const b = e.target.closest('.item'); if (!b) return; const id = b.dataset.id;
       if (this.sel) { this.sel.has(id) ? this.sel.delete(id) : this.sel.add(id); b.setAttribute('aria-pressed', this.sel.has(id)); this.contar(); } else if (!b.classList.contains('preparando')) location.hash = '#/fotos/' + id;

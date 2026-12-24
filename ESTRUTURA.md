@@ -10,7 +10,7 @@ Dados em `/data`: `macadamia.db`, `secret.key`, `midia/<id da conta>/<id>.jpg|mp
 - `filtros.js` - um programa WebGL por câmera, data/REC/cruzes por cima, papel da Instanta e do Lambe-lambe, folheto do Cordel (`folheto`), estrelas da Astigmática (`LUZES`, `RAIO`, `estrelas`), folha de letras da Datilógrafa (`folhaDeLetras`), memória do quadro anterior (rastro do Estúdio)
 - `mesa.js` - a mesa que desliza
 - `camera.js` - EV (`montarDial`, `evAparelho`), revelações (`mostrar`: negativo, prensa, digita), som do disquete, visor, botões, foto, vídeo, temporizador, flash, zoom, tela cheia, ajustes da câmera
-- `envio.js` - fila de fotos no aparelho, vídeo em pedaços, cópia para o celular
+- `envio.js` - fila de fotos no aparelho, vídeo em pedaços, baixar pela galeria
 - `galeria.js` - grade e visor de foto
 - `ajustes.js` - entrar, ajustes, contas
 

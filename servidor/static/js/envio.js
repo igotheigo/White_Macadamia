@@ -1,10 +1,8 @@
-/* Envio ao servidor e copia para o celular.
+/* Envio ao servidor. Nada baixa sozinho para o celular (o Chrome mostra um aviso grande a cada arquivo): baixar e so pela galeria.
    Foto: entra numa fila guardada no aparelho (IndexedDB) e sai dela so quando o servidor confirma. Sem conexao, espera.
    Video: vai em pedacos ENQUANTO grava, por isso nao tem limite de tempo nem enche a memoria do celular. */
-import { S, api, aviso, espera, prefs, toque } from './nucleo.js';
+import { S, api, aviso, espera } from './nucleo.js';
 import { porId } from './cameras.js';
-
-export const salvaNoCelular = () => prefs().save_phone ?? toque();
 
 function clicar(href, nome) { const a = document.createElement('a'); a.href = href; a.download = nome || ''; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); }
 export const baixar = (m) => clicar(`/media/${m.id}/file?baixar=1`, '');
@@ -38,7 +36,6 @@ export function processar(avisar = false) {
           try {
             const m = await api('POST', `/api/photos?camera=${f.camera}&taken_at=${f.t}&key=${f.key}`, f.blob, true);
             await tira(f.key); emite('wm-salva', m);
-            if (salvaNoCelular()) baixar(m);
           } catch (e) {
             if (e.status === 413 || e.status === 400) {   // nao vai caber nunca: a foto nao se perde, fica no celular
               await tira(f.key); baixarBlob(f.blob, nomeDe(f.camera, f.t, 'jpg')); aviso(e.message + ' A foto foi salva só no celular.', null, null, 7000);
@@ -87,7 +84,7 @@ export class EnvioVideo {
       while (m.state === 'preparando') { await espera(700); m = await this.insiste(() => api('GET', `/api/media/${this.id}`)); }
       this.some();
       if (m.state !== 'pronto') { aviso('O vídeo chegou com defeito e não pôde ser salvo.'); return; }
-      emite('wm-salva', m); if (salvaNoCelular()) baixar(m);
+      emite('wm-salva', m);
     } catch (e) {
       const resto = this.fila; this.cheio?.(e);
       if (this.id && this.n) { api('POST', `/api/videos/${this.id}/finish`, { duration: 0 }).catch(() => {}); }

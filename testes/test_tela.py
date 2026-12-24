@@ -116,6 +116,8 @@ try:
         ver("mesa com todas as cameras", pg.locator(".cam").count() == N and pg.inner_text(".ficha h2") == "Solara 35")
         pg.screenshot(path=SAIDA / "02-mesa.png")
 
+        baixou = []; pg.on("download", lambda d: baixou.append(d.suggested_filename))
+
         # mesa desliza com o dedo e segue o embalo
         c = pg.context.new_cdp_session(pg)
 
@@ -130,6 +132,13 @@ try:
         n1 = pg.locator(".cam.centro").get_attribute("data-i")
         ver("arrastar desliza a mesa", int(n1) >= 1, n1)
         ver("arrastar nao abre camera", "camera" not in pg.url)
+        topo = "()=>+getComputedStyle(document.querySelector('.cena .topo')).opacity"
+        c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 200, "y": 400}]}); op = []
+        for i in range(1, 9):
+            c.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": 200 + i * 12, "y": 400}]}); pg.wait_for_timeout(30); op.append(pg.evaluate(topo))
+        ver("o topo nao some com o dedo arrastando", pg.locator(".cena.puxando").count() == 1 and min(op) == 1, op)
+        pg.screenshot(path=SAIDA / "03-mesa-arrastando.png")
+        c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pg.wait_for_timeout(700)
         for _ in range(22):
             arrasta(330, 60, 400, 4, 8); pg.wait_for_timeout(350)
         pg.wait_for_timeout(900)
@@ -153,9 +162,7 @@ try:
             ver(cid + ": visor vivo", viva > 3, viva)
             ver(cid + ": botoes no lugar", vaza(pg) == [], vaza(pg))
             pg.screenshot(path=SAIDA / ("1-%s.png" % cid))
-            with pg.expect_download(timeout=30000) as dl:
-                pg.click(".disparo")
-            ver(cid + ": foi para o celular", dl.value.suggested_filename.endswith(".jpg"), dl.value.suggested_filename)
+            pg.click(".disparo")
             f = espera_itens(pg, k + 1)
             if cid == "lambe":
                 ver("lambe: comeca no negativo", pg.inner_text(".banho span") == "Negativo")
@@ -165,8 +172,7 @@ try:
                 pg.screenshot(path=SAIDA / "2-retrato.png")
                 ver("lambe: retrato aparece inteiro", all(q), q)
                 pg.wait_for_selector(".banho", state="detached", timeout=8000)
-                with pg.expect_download(timeout=30000):
-                    pg.click(".disparo")
+                pg.click(".disparo")
                 pg.wait_for_selector(".banho"); pg.locator(".banho").dispatch_event("pointerdown")
                 ver("lambe: toque pula a revelacao", pg.locator(".banho").count() == 0)
                 extra = espera_itens(pg, k + 2)
@@ -315,12 +321,11 @@ try:
             pg.click(".modo [data-m=video]"); pg.click(".disparo")
             pg.wait_for_selector(".gravando", timeout=8000); pg.wait_for_timeout(7000)
             pg.screenshot(path=SAIDA / ("22-gravando-%s.png" % cid))
-            with pg.expect_download(timeout=40000) as dl:
-                pg.click(".disparo")
-            nome = dl.value.suggested_filename
+            pg.click(".disparo")
             vd = espera_itens(pg, q + 1, "?kind=video")[0]
-            arq = SAIDA / nome
-            dl.value.save_as(arq)
+            r = pg.request.get(U + "/media/%s/file?baixar=1" % vd["id"])
+            nome = "%s.%s" % (cid, vd["ext"]); arq = SAIDA / nome
+            arq.write_bytes(r.body())
             inf = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:format=duration", "-of", "json", str(arq)], capture_output=True, text=True).stdout
             inf = json.loads(inf)
             tipos = sorted(s["codec_type"] for s in inf["streams"])
@@ -377,11 +382,18 @@ try:
         c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 206, "y": 300}]})
         for i in range(8):
             c.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": 206, "y": 300 + i * 35}]}); pg.wait_for_timeout(12)
+        pg.wait_for_timeout(300)
+        ver("no visor, puxar a foto ainda esconde os botoes", pg.evaluate("()=>+getComputedStyle(document.querySelector('#visor header')).opacity") == 0)
         c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pg.wait_for_timeout(700)
         ver("arrastar para baixo fecha", pg.url.endswith("#/fotos"), pg.url)
         pg.click(".escolher"); pg.locator(".item").nth(0).click(); pg.locator(".item").nth(1).click(); pg.wait_for_timeout(300)
         pg.screenshot(path=SAIDA / "32-selecionar.png")
         ver("conta as selecionadas", pg.inner_text(".acoes span") == "2 selecionadas")
+        ver("nada baixou sozinho ate aqui", baixou == [], baixou)
+        pg.click(".acoes .baixa"); pg.wait_for_timeout(2500)
+        ver("baixa so as selecionadas", len(baixou) == 2 and len(set(baixou)) == 2 and "Baixando 2" in pg.inner_text("#avisos"), baixou)
+        pg.screenshot(path=SAIDA / "32-baixando.png")
+        pg.click(".escolher"); pg.locator(".item").nth(0).click(); pg.locator(".item").nth(1).click(); pg.wait_for_timeout(300)
         pg.click(".acoes .apaga"); pg.wait_for_timeout(600)
         ver("apaga as duas", len(itens(pg)) == T - 2)
 

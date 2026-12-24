@@ -2,7 +2,6 @@
 export const S = { user: null, voltarPara: '#/mesa' };
 export const prefs = () => (S.user && S.user.prefs) || {};
 export const $ = (s, el = document) => el.querySelector(s);
-export const toque = () => matchMedia('(pointer: coarse)').matches;
 export const reduz = () => !!prefs().reduce_motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const espera = (ms) => new Promise((r) => setTimeout(r, ms));

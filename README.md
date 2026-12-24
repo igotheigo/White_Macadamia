@@ -1,6 +1,6 @@
 # White Macadamia
 
-Câmeras antigas (e algumas inventadas) em cima de uma mesa. A pessoa desliza a mesa, toca numa câmera, a tela escurece e volta já no visor dela, com o filtro ao vivo. Tira foto ou grava vídeo; tudo vai para a galeria privada dela no servidor e também para o celular.
+Câmeras antigas (e algumas inventadas) em cima de uma mesa. A pessoa desliza a mesa, toca numa câmera, a tela escurece e volta já no visor dela, com o filtro ao vivo. Tira foto ou grava vídeo; tudo vai para a galeria privada dela no servidor. Para ter no celular, é só escolher na galeria e baixar.
 
 | Câmera | Época | Visual |
 |---|---|---|

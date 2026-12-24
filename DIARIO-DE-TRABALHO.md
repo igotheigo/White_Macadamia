@@ -16,7 +16,7 @@ Quem retomar: leia `CLAUDE.md`, `ESTRUTURA.md` e este diário.
 11. As outras pessoas já têm Tailscale.
 12. Temas Macadâmia (principal), Branco e Preto.
 
-Também pedido: a foto vai para o celular (baixa sozinha; dá para desligar nos Ajustes) e tudo que é visual segue o `APPLE.md`.
+Também pedido: tudo que é visual segue o `APPLE.md`. A foto ia sozinha para o celular até a versão 4; desde a 5 só baixa pela galeria (pedido dele).
 
 ## Escolhas do Claude (fáceis de mudar)
 - Conta nova nasce com limite de 10 GB; a do ADM, sem limite. O serviço para de aceitar envio quando sobram 2 GB no disco da VM.
@@ -58,3 +58,10 @@ Também pedido: a foto vai para o celular (baixa sozinha; dá para desligar nos 
 - Corrigido: na revelação, foto mais alta que o visor aparecia cortada embaixo (a guardada sempre esteve inteira).
 - O teste "a foto sai com a luz do visor" comparava momentos diferentes de um cenário que anda e falhava às vezes. Agora lê o visor no instante do disparo, com margem menor (6 em vez de 14).
 - NÃO verificado em celular real: nada das versões 1 a 4 rodou ainda na VM nem no Moto G56. Atenção à fluidez da Astigmática (é a mais pesada) e testar com lâmpadas à noite.
+
+### 24/12/2026 - versão 5: dois acertos depois do primeiro uso no celular
+- O Igor instalou e usou no celular. Relatou: (1) os ícones do topo piscam ao arrastar a mesa; (2) o Chrome mostra um aviso enorme de download a cada foto.
+- (1) Causa: a regra `.puxando header{opacity:0}`, do visor de fotos (puxar a foto para fechar), valia para o app inteiro e apagava o topo da mesa enquanto o dedo arrastava. Agora só vale em `.visor-foto`. Medido em quadros do navegador: sumia em 276 de 558, agora em 0. Lição: estado como `puxando` sempre com a tela na frente do seletor.
+- (2) A página não tem como esconder o aviso do Chrome. Decisão do Igor: nada baixa sozinho; baixa só pela galeria (Selecionar, ou a foto aberta). A chave "Salvar também neste aparelho" saiu dos Ajustes e a preferência `save_phone` saiu do servidor.
+- Continua valendo: se a foto não couber no servidor (limite cheio), ela é salva no celular para não se perder.
+- Alternativa guardada: gravar direto numa pasta do celular (`showDirectoryPicker`, Chrome 132+ no Android). Não usei porque há relatos de a permissão voltar a ser pedida, e não dá para testar aqui.

@@ -1,7 +1,6 @@
 /* Entrar, ajustes da conta e contas (so o ADM). */
 import { $, S, TEMAS, api, aplicarTema, aviso, confirma, el, esc, folha, guardarPrefs, ic, prefs, tamanho } from './nucleo.js';
 import { CAMERAS } from './cameras.js';
-import { salvaNoCelular } from './envio.js';
 
 const campo = (nome, id, extra = '') => `<label class="campo"><span>${nome}</span><input id="${id}" name="${id}" autocapitalize="none" spellcheck="false" required ${extra}></label>`;
 async function enviarForm(f, fn) {             // erro aparece junto do formulario, e o botao trava enquanto envia
@@ -32,7 +31,7 @@ export function telaAjustes(raiz) {
     <section class="grupo conta-eu"><div class="quem"><b>${esc(u.username)}</b><span>${u.is_admin ? 'Administrador' : 'Conta'}</span></div>${u.quota ? barraUso(u) : ''}<p class="dica">${textoUso(u)}</p></section>
     <h2>Aparência</h2><section class="grupo"><div class="temas" role="radiogroup" aria-label="Tema">${TEMAS.map(([id, n]) => `<button type="button" role="radio" data-t="${id}" aria-checked="${(p.theme || 'macadamia') === id}"><i class="am-${id}"><b></b></i>${n}</button>`).join('')}</div>
       ${chave('reduce_motion', 'Reduzir movimento', p.reduce_motion)}${chave('reduce_transparency', 'Reduzir transparência', p.reduce_transparency)}</section>
-    <h2>Câmeras</h2><section class="grupo">${chave('save_phone', 'Salvar também neste aparelho', salvaNoCelular(), 'Cada foto e vídeo é baixado assim que fica pronto')}${chave('shutter_sound', 'Som das câmeras', p.shutter_sound !== false)}</section>
+    <h2>Câmeras</h2><section class="grupo">${chave('shutter_sound', 'Som das câmeras', p.shutter_sound !== false)}</section>
     <h2>Conta</h2><section class="grupo">${u.is_admin ? `<a class="linha" href="#/contas"><span>Contas de quem usa</span>${ic('dir')}</a>` : ''}<button type="button" class="linha senha"><span>Trocar minha senha</span>${ic('dir')}</button><button type="button" class="linha perigo sair"><span>Sair</span></button></section></div></div>`;
   $('.temas', raiz).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; raiz.querySelectorAll('.temas button').forEach((q) => q.setAttribute('aria-checked', q === b)); guardarPrefs({ theme: b.dataset.t }); };
   raiz.querySelectorAll('[data-k]').forEach((i) => { i.onchange = () => guardarPrefs({ [i.dataset.k]: i.checked }); });

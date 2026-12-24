@@ -308,7 +308,7 @@ def create_app(config=None):
             if j["theme"] not in THEMES:
                 abort(400, "Tema inválido.")
             p["theme"] = j["theme"]
-        for k in ("save_phone", "reduce_motion", "reduce_transparency", "shutter_sound"):
+        for k in ("reduce_motion", "reduce_transparency", "shutter_sound"):
             if k in j:
                 p[k] = bool(j[k])
         if isinstance(j.get("cameras"), dict):      # ajustes por camera: intensidade, granulado, data, paleta, legenda
