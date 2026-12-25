@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # White Macadamia - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=d95dcf874168ea017dac23b4a0b4b889be45720b
+REV=48ba08f22d41ba178a926ac122ef225b8fe0ff32
 REPO=igotheigo/White_Macadamia
 IP=${WM_IP:-100.80.17.50}
 BASE=${WM_BASE:-/root/white-macadamia}
@@ -45,11 +45,11 @@ mkdir -p "$TMP/src"
 tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
 08c0972008e9483a11f34cb9a1d5fb1b343cc1ff15505e235b24f73316c16070  Dockerfile
-c9cd9ed6bacaa72389812ab9add26006521e201803ced5926c79f34b4ea1e5b3  app.py
+d2a0fcf0bed260f11988ddf06b39a5cf3126e6ebcbf05d9e40afdc1c361beec6  app.py
 5d400c666db1c5b674fc20634bd6470daf032bac6481adbf8734c494ef92abf7  requirements.txt
-2dcecee0c232b0fbbf8a4be3213bed871acb40613eba08cc8cbe3b00b7ae5b3f  static/css/base.css
+139601798df02932eb6a9ef501db2fb070bf18d5edaf9f92911d5f7fd2892ea6  static/css/base.css
 8f495e6f6114f284eda892bf151a182d2bd60005d89d375fdadf0080970ac474  static/css/camera.css
-f3de811a232b7d83de71545edc20f8da5597541737c52fe189b5602ca8367c25  static/css/mesa.css
+d362fe84595faf0a5d8fb781988cd3cc1334b0e1ca63dd7a1e34e0bffea1ba3e  static/css/mesa.css
 3edcc00d3c3d43b92099c1e6b90ee709ae3d1c2531c2bdc0cb37ffc326ebc015  static/css/telas.css
 163a2b400e16916ad3196296c946c526d0efce6baf22a2164269ffc62fb9f671  static/fontes/caveat-LICENSE.txt
 d51e2283010e661d9f3dafdc9ff4b82b2ebcb2f7aa43ca48a105f5f68d46cc32  static/fontes/caveat.woff2
@@ -64,14 +64,14 @@ bf8d4312e7f42cb6ac743f3e40fd7d46e9451b9143ba8337222e307e13ef6a8b  static/icones/
 a4412b96078965f3b1144e9a673210a1cb67903ce0366ebe69956e426911ac86  static/icones/icone.svg
 bdac4a45e6125092134d59956634459d8656601b400736bc04b1627405cba45a  static/index.html
 ed92d131dbedc79458ba5a7b08a36d255b8866b6c85889553f5fe26cdaddff69  static/js/ajustes.js
-db3fc0e0d775d7568682c5b2d5a00314151672e6d713be5c02d9bf331af68a82  static/js/app.js
+b38034120b5ee38df33a8e31ed73e3cb45e68d6e02291e08d5df24e7a0db8eba  static/js/app.js
 f1ac4bed4c5c34bb932a205c96e80da684709233de0059b2e6fdfef295e2bb03  static/js/camera.js
 681863fd4e74e4a4a8522fa04bc93f1f47e09dd75bc1dd9738c4921925e6ae66  static/js/cameras.js
 de1a1f37d92d06d48b7063cc5ad1e6e88e7607f55bcfbfef26d54dd41331d74f  static/js/envio.js
 1d23d2147bb15123cf1c47c3e75d9be3be75b724e54deb57281788aae5cf3049  static/js/filtros.js
 e08eca5e2d119ba168e0278d8cd30dc500fad4504c8cb00e644461f5291fa142  static/js/galeria.js
-24eda21e9247abb17fe017fae44c03cbe564f43d513a112f7f2a93c0817e59e9  static/js/mesa.js
-f55647e4714f1fa5001203d4ffe650777298712250fd5e2a273469e7ff0014c1  static/js/nucleo.js
+15b4d3ef436b90d5e456b26b9d411ed02a190a1b47468fdbf1a1f0b2d17a7ff5  static/js/mesa.js
+2e4421959abc058b023faa024836224bf0dbab13dbdd1fccdd6e5be0d466a76d  static/js/nucleo.js
 506e161714837171074a7f3b35dee7ead0782f61797ccfc34006de9fe9c2797a  static/js/pontos.js
 3fd7e0c9089906207eb0338b05e002353da22fb4c897747885161cedc5dacfdc  static/manifest.webmanifest
 76f145c188620aba2d5cb76ff3d62302e8746b5d92b5be2b949fb78c43e35aa7  static/sw.js
