@@ -108,3 +108,13 @@ Também pedido: tudo que é visual segue o `APPLE.md`. A foto ia sozinha para o 
 - Os pontinhos embaixo da mesa agora diminuem conforme o número de câmeras (`--n`).
 - `WM_SO=leva4 python testes/test_tela.py` prova só esta parte.
 - NÃO verificado em celular real: as oito novas. Atenção à nitidez da Espiral no visor e ao puxar da Destacável.
+
+### 25/12/2026 - versão 10: prateleira
+- Pedido do Igor: com 37 câmeras, dividir em reais e fantasia usando uma prateleira, com prateleira e mesa andando juntas. Dos três rascunhos ele escolheu o A, com dois andares: **fantasia (9) na prateleira em cima, reais (28) na mesa embaixo**. O Cupom conta como fantasia.
+- Os dois andares dão a volta (depois da última vem a primeira). É o que evita a prateleira vazia: ela tem 9 e a mesa 28.
+- Um toque em qualquer câmera, de qualquer andar, abre ela. A ficha e o coração falam do andar em uso: o último puxado, ou o da etiqueta tocada. A etiqueta com o nome fica na borda da prateleira; a da mesa só aparece quando a ficha está falando da prateleira.
+- Favoritas ficam no começo do andar delas. No seletor Favoritas os andares param na última, e o andar sem nenhuma avisa "Nenhuma favorita aqui".
+- Tocar com a mesa correndo só para ela, não abre câmera.
+- No celular deitado não há espaço para os rótulos "Fantasia" e "Reais"; ficam só em pé, no tablet e no PC.
+- Defeitos achados pelos testes antes de publicar: o foco do teclado se perdia com a mesa correndo muito, e tirar uma favorita dentro de Favoritas fazia a ficha pular para o outro andar.
+- `WM_SO=mesa python testes/test_tela.py` prova só esta parte (substitui `WM_SO=favoritas`).

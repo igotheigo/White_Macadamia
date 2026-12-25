@@ -1,6 +1,6 @@
 """Uso de verdade no navegador, com camera e microfone de mentira. Uso: python testes/test_tela.py [pasta-das-fotos-de-tela]
 Precisa de: pip install playwright (com chromium) e ffmpeg. WM_CANAL=chrome usa o Chrome instalado (grava mp4).
-WM_SO=favoritas prova so a mesa e as favoritas, WM_SO=segurar so a selecao na galeria, WM_SO=leva4 so as oito cameras da versao 9 (um minuto; o completo leva uns quinze)."""
+WM_SO=mesa prova so os dois andares da mesa e as favoritas, WM_SO=segurar so a selecao na galeria, WM_SO=leva4 so as oito cameras da versao 9 (um minuto; o completo leva uns quinze)."""
 import json
 import os
 import subprocess
@@ -102,72 +102,145 @@ def vaza(pg):   # nada passa da largura, e botoes visiveis nao se sobrepoem
       const g=document.querySelector('#camera').classList.contains('grande');if(!g){const q=document.querySelector('#camera .visor').getBoundingClientRect();for(const [n,a] of b)if(a.left<q.right-1&&q.left<a.right-1&&a.top<q.bottom-1&&q.top<a.bottom-1)r.push(n+' sobre o visor')}return r}""")
 
 
-MESA = """()=>{const v=[...document.querySelectorAll('.cam')].filter(e=>e.style.visibility!=='hidden'&&e.style.transform).map(e=>[+e.dataset.i,parseFloat(e.style.transform.split('(')[1])]).sort((a,b)=>a[1]-b[1]);
-  const c=document.querySelector('.cam.centro'),f=document.querySelector('.fav'),p=[...document.querySelectorAll('.pontos i')];
-  return {vis:v.map(x=>x[0]),centro:+c.dataset.i,x:parseFloat(c.style.transform.split('(')[1]),nome:document.querySelector('.ficha h2').textContent,cheio:f.getAttribute('aria-pressed')==='true',ponto:p.findIndex(x=>x.classList.contains('on')),pontos:p.length,
-    favo:p.filter(x=>x.classList.contains('favo')).length,seletor:!document.querySelector('.quais').hidden,so:document.querySelector('.quais').classList.contains('so'),rotulo:f.getAttribute('aria-label')}}"""
+FANT = [c for c in CAMS if c in ("espiral", "astigmatica", "cordel", "datilografa", "cartucho", "cupom", "azulejo", "itinerario", "automato")]; REAIS = [c for c in CAMS if c not in FANT]
+# a = os dois andares (0 prateleira, 1 mesa): vis = cameras a vista, da esquerda para a direita; c = a do centro; x = quanto ela esta fora do centro. centro/x/vis = as do andar em uso
+MESA = """()=>{const W=innerWidth,$=s=>document.querySelector(s),R=e=>e.getBoundingClientRect(),a=[0,1].map(a=>{const v=[...document.querySelectorAll('.cam[data-a="'+a+'"]')].filter(e=>e.style.visibility!=='hidden'&&e.style.transform),X=e=>parseFloat(e.style.transform.split('(')[1]);
+    const c=v.find(e=>e.tabIndex===0),p=$('.plaquinha[data-a="'+a+'"]');return {vis:v.filter(e=>R(e).right>3&&R(e).left<W-3).sort((x,y)=>X(x)-X(y)).map(e=>+e.dataset.i),c:c?+c.dataset.i:-1,x:c?X(c):0,placa:p.hidden?'':p.textContent,minha:p.classList.contains('minha'),uso:p.getAttribute('aria-pressed')==='true',vago:!$('.vago[data-a="'+a+'"]').hidden}});
+  const f=$('.fav'),p=[...document.querySelectorAll('.pontos i')],foco=+$('#mesa').dataset.foco;
+  return {a,foco,centro:a[foco].c,x:a[foco].x,vis:a[foco].vis,nome:$('.ficha h2').textContent,cheio:f.getAttribute('aria-pressed')==='true',ponto:p.findIndex(x=>x.classList.contains('on')),pontos:p.length,
+    favo:p.filter(x=>x.classList.contains('favo')).length,seletor:!$('.quais').hidden,so:$('.quais').classList.contains('so'),rotulo:f.getAttribute('aria-label')}}"""
 FAVS = "fetch('/api/state').then(r=>r.json()).then(r=>r.user.prefs.favorites||[])"
+PREF = "f=>{const h={'X-WM':'1','Content-Type':'application/json'};return fetch('/api/me/prefs',{method:'PATCH',headers:h,body:JSON.stringify({favorites:f})}).then(r=>r.status)}"
+
+
+def anda(q, n, andar=None):
+    """n colunas pelo teclado, a partir da camera do centro do andar pedido (ou do que esta em uso)."""
+    q.focus(".cam.centro")
+    if andar is not None:
+        q.keyboard.press("ArrowDown" if andar else "ArrowUp")
+    for _ in range(abs(n)):
+        q.keyboard.press("ArrowRight" if n > 0 else "ArrowLeft")
+    q.wait_for_timeout(900)
+
+
+def volta_da_camera(q):
+    ir(q, "#/mesa"); q.wait_for_function("+getComputedStyle(document.querySelector('#veu')).opacity<.02&&!document.querySelector('#mesa').hidden"); q.wait_for_timeout(300)
+
+
+def andares(b, est):
+    """A prateleira (fantasia) e a mesa (reais) andam juntas, dao a volta, e qualquer camera abre num toque."""
+    i = CAMS.index; q = pagina(b, storage_state=est); q.goto(U); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(700); c = q.context.new_cdp_session(q)
+    T = lambda t, x=0, y=0: c.send("Input.dispatchTouchEvent", {"type": "touch" + t, "touchPoints": [] if t == "End" else [{"x": x, "y": y}]})
+
+    def puxa(x0, x1, y, n=8, dt=12, espera=900):
+        T("Start", x0, y)
+        for k in range(1, n + 1):
+            T("Move", x0 + (x1 - x0) * k / n, y); q.wait_for_timeout(dt)
+        T("End"); q.wait_for_timeout(espera)
+    onde = lambda sel: q.evaluate("s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left,r.top,r.width,r.height]}", sel)
+    e = q.evaluate(MESA)
+    ver("fantasia na prateleira, reais na mesa, nenhuma de fora", q.evaluate("()=>[0,1].map(a=>[...document.querySelectorAll('.cam[data-a=\"'+a+'\"]')].map(e=>+e.dataset.i))") == [[i(x) for x in FANT], [i(x) for x in REAIS]] and len(FANT) == 9)
+    ver("abre na primeira de cada andar, com a ficha na mesa", e["foco"] == 1 and [CAMS[x["c"]] for x in e["a"]] == [FANT[0], REAIS[0]] and e["nome"] == "Solara 35" and e["a"][0]["placa"] == "Cartucho 16", e)
+    ver("a prateleira fica acima da mesa", onde('.cam[data-a="0"][tabindex="0"] svg')[1] + onde('.cam[data-a="0"][tabindex="0"] svg')[3] < onde('.cam[data-a="1"][tabindex="0"] svg')[1] + 60 and q.evaluate("()=>[...document.querySelectorAll('.rotulo')].map(e=>e.textContent+(e.getBoundingClientRect().top<innerHeight*.35))") == ["Fantasiatrue", "Reaisfalse"])
+    ver("dos dois lados ja tem camera, nos dois andares", [[CAMS[k] for k in x["vis"]] for x in e["a"]] == [[FANT[-1], FANT[0], FANT[1]], [REAIS[-1], REAIS[0], REAIS[1]]], e)
+    # o dedo na prateleira leva os dois juntos
+    ya, yb = 290, 560; T("Start", 330, ya); jun = []
+    for k in range(1, 13):
+        T("Move", 330 - 9 - k * 7, ya); q.wait_for_timeout(16); d = q.evaluate(MESA); jun.append(abs(d["a"][0]["x"] - d["a"][1]["x"]))
+    ver("os dois andares andam juntos com o dedo", max(jun) < .6 and abs(d["a"][0]["x"]) > 50, (max(jun), d["a"][0]["x"]))
+    ver("puxar a prateleira passa a ficha para ela", d["foco"] == 0 and d["nome"] == d["a"][0]["placa"] and d["a"][0]["uso"] and not d["a"][1]["uso"] and d["pontos"] == 9, d)
+    T("End"); q.wait_for_timeout(900); d = q.evaluate(MESA); ver("param cada um numa camera", abs(d["a"][0]["x"]) < .6 and abs(d["a"][1]["x"]) < .6 and d["a"][0]["placa"] != "" and d["a"][1]["placa"] == "Nocta M", d)
+    q.screenshot(path=SAIDA / "74-prateleira-em-uso.png")
+    # encostar o dedo sem puxar nao mexe em nada
+    xs = "()=>[...document.querySelectorAll('.cam')].filter(e=>e.style.visibility!=='hidden').map(e=>e.dataset.i+e.style.transform)+document.querySelector('.maos').style.transform"
+    a1 = q.evaluate(xs); T("Start", 60, 770); a2 = q.evaluate(xs); T("End"); q.wait_for_timeout(500); ver("encostar o dedo nao faz nada pular", a1 == a2 == q.evaluate(xs) and "camera" not in q.url)
+    # muitos embalos: nunca acaba, nunca falta camera, a madeira nao pula
+    q.evaluate("()=>{window.__s=[];const f=()=>{const e=document.querySelector('.prateleira .veios');window.__s.push(parseFloat(e.style.transform.split('(')[1]));window.__r=requestAnimationFrame(f)};f()}"); cheio = True; nomes = set()
+    for k in range(26):
+        puxa(340, 60, yb if k % 2 else ya, 4, 8, 260); d = q.evaluate(MESA); nomes |= {d["a"][0]["placa"], d["a"][1]["placa"]}; cheio &= all(len(x["vis"]) >= 2 for x in d["a"])
+    q.wait_for_timeout(900); s = q.evaluate("()=>{cancelAnimationFrame(window.__r);return window.__s}"); pulo = max(abs((y - x + 360) % 720 - 360) for x, y in zip(s, s[1:]))
+    ver("da a volta sem fim e sem buraco nos dois andares", cheio and len(nomes) > 20, len(nomes)); ver("a madeira nao pula", pulo < 200, pulo)
+    ver("parado, o apoio da prateleira fica entre duas cameras", q.evaluate("()=>{const m=[...document.querySelectorAll('.maos i')].map(e=>{const r=e.getBoundingClientRect();return (r.left+r.right)/2-innerWidth/2}),p=parseFloat(getComputedStyle(document.querySelector('#mesa')).getPropertyValue('--passo'));return Math.min(...m.map(x=>Math.abs(Math.abs(x)-p/2)))}") < 1)
+    # contas da volta
+    q.evaluate("sessionStorage.removeItem('wm-mesa')"); q.reload(); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(600)
+    anda(q, -1); d = q.evaluate(MESA); ver("antes da primeira vem a ultima", [CAMS[x["c"]] for x in d["a"]] == [FANT[-1], REAIS[-1]] and d["nome"] == "Monóculo", d)
+    anda(q, 1 + len(REAIS)); d = q.evaluate(MESA); ver("uma volta inteira na mesa chega na primeira", [CAMS[x["c"]] for x in d["a"]] == [FANT[len(REAIS) % 9], REAIS[0]] and d["ponto"] == 0, d)
+    ver("o foco do teclado fica na camera do centro", q.evaluate("document.activeElement===document.querySelector('.cam.centro')"))
+    q.keyboard.press("ArrowUp"); q.wait_for_timeout(300); d = q.evaluate(MESA); ver("seta para cima vai para a prateleira", d["foco"] == 0 and q.evaluate("document.activeElement===document.querySelector('.cam.centro[data-a=\"0\"]')"), d)
+    # a etiqueta so le; a camera abre
+    q.tap('.plaquinha[data-a="1"]'); q.wait_for_timeout(400); d = q.evaluate(MESA); ver("tocar na etiqueta mostra a ficha sem abrir", d["foco"] == 1 and d["nome"] == "Solara 35" and "camera" not in q.url, d)
+    al = q.evaluate("()=>[...document.querySelectorAll('.plaquinha')].map(e=>{const r=e.getBoundingClientRect(),p=getComputedStyle(e,'::before');return r.height-parseFloat(p.top)*2})"); ver("etiqueta tem area de toque de sobra", min(al) >= 44, al)
+    for andar, lado in ((0, 1), (1, -1), (0, -1), (0, 0), (1, 0)):
+        d = q.evaluate(MESA); v = d["a"][andar]["vis"]; alvo = v[v.index(d["a"][andar]["c"]) + lado]; r = onde('.cam[data-i="%d"] svg' % alvo)
+        q.touchscreen.tap(min(405, max(7, r[0] + r[2] / 2)), r[1] + r[3] * .72); camera_pronta(q, CAMS[alvo]); volta_da_camera(q); d = q.evaluate(MESA)
+        ver("um toque abre a %s da %s, e ao voltar ela esta no centro" % (("do centro", "da direita", "da esquerda")[lado], ("prateleira", "mesa")[andar]), d["foco"] == andar and d["centro"] == alvo and abs(d["x"]) < 1 and abs(d["a"][1 - andar]["x"]) < 1, (CAMS[alvo], d))
+    # tocar com a mesa correndo so para ela
+    puxa(350, 60, yb, 4, 8, 60); q.touchscreen.tap(206, yb); q.wait_for_timeout(800); d = q.evaluate(MESA); ver("tocar com a mesa correndo so para ela", "camera" not in q.url and abs(d["x"]) < 1, d)
+    q.reload(); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(600); e = q.evaluate(MESA); ver("recarregar volta para as mesmas cameras", [x["c"] for x in e["a"]] == [x["c"] for x in d["a"]] and e["foco"] == d["foco"], (d, e))
+    q.evaluate("sessionStorage.setItem('wm-mesa','nocta')"); q.reload(); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(500); ver("lembranca da versao antiga nao atrapalha", q.evaluate(MESA)["nome"] == "Solara 35")
+    # reduzir movimento
+    q.emulate_media(reduced_motion="reduce"); q.focus(".cam.centro"); q.keyboard.press("ArrowRight"); q.wait_for_timeout(60); d = q.evaluate(MESA); ver("com reduzir movimento, troca na hora", d["nome"] == "Nocta M" and abs(d["x"]) < .5 and abs(d["a"][0]["x"]) < .5, d)
+    # virar o aparelho nao troca as cameras do centro
+    q.set_viewport_size({"width": 820, "height": 375}); q.wait_for_timeout(500); e = q.evaluate(MESA); ver("virar o aparelho mantem as cameras do centro", [x["c"] for x in e["a"]] == [x["c"] for x in d["a"]] and all(abs(x["x"]) < 1 for x in e["a"]), (d, e))
+    q.context.close()
 
 
 def favoritas(b, est):
-    """O coracao marca a camera do centro, as marcadas vao para o comeco e o seletor deixa so elas."""
-    def anda(q, n):
-        q.focus(".cam.centro")
-        for _ in range(abs(n)):
-            q.keyboard.press("ArrowRight" if n > 0 else "ArrowLeft")
-        q.wait_for_timeout(900)
-
-    def i(c):
-        return CAMS.index(c)
+    """O coracao marca a camera da ficha, as marcadas vao para o comeco do andar delas e o seletor deixa so elas."""
+    i = CAMS.index; nR, nF = len(REAIS), len(FANT)
     q = pagina(b, storage_state=est); q.goto(U); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(600)
     e = q.evaluate(MESA)
-    ver("sem favoritas: ordem normal, coracao vazio, sem seletor", e["centro"] == 0 and not e["cheio"] and not e["seletor"] and e["pontos"] == N and e["favo"] == 0, e)
-    anda(q, i("astigmatica")); a = q.evaluate(MESA)
+    ver("sem favoritas: ordem normal, coracao vazio, sem seletor", e["centro"] == 0 and not e["cheio"] and not e["seletor"] and e["pontos"] == nR and e["favo"] == 0, e)
+    anda(q, FANT.index("cordel"), 0); a = q.evaluate(MESA); ver("na prateleira o coracao fala da camera dela", a["nome"] == "Cordel" and "Cordel" in a["rotulo"], a)
     q.evaluate("document.querySelector('.fav').click()"); d = q.evaluate(MESA)      # sem espera: a resposta tem de ser na hora
-    ver("marcar enche o coracao na hora", d["cheio"] and d["seletor"] and "Tirar a Astigm" in d["rotulo"], d)
-    ver("marcar nao tira a camera do centro, ela vira a primeira", a["nome"] == d["nome"] == "Astigmática" and abs(a["x"] - d["x"]) < 2 and d["ponto"] == 0 and d["favo"] == 1, (a, d))
-    ver("a vizinha agora e a Solara", d["vis"] == [i("astigmatica"), 0], d)
-    ver("explica na primeira vez", "começo da mesa" in q.inner_text("#avisos"))
+    ver("marcar enche o coracao na hora", d["cheio"] and d["seletor"] and "Tirar a Cordel" in d["rotulo"] and d["a"][0]["minha"], d)
+    ver("marcar nao tira a camera do centro, ela vira a primeira do andar", a["nome"] == d["nome"] and abs(a["x"] - d["x"]) < 2 and d["ponto"] == 0 and d["favo"] == 1, (a, d))
+    ver("as vizinhas sao a primeira e a ultima da prateleira", d["vis"] == [i(FANT[-1]), i("cordel"), i(FANT[0])], d)
+    ver("a mesa nao se mexe", d["a"][1]["c"] == a["a"][1]["c"] and d["a"][1]["vis"] == a["a"][1]["vis"], (a, d))
+    ver("explica na primeira vez", "começo da prateleira" in q.inner_text("#avisos"))
     q.wait_for_timeout(900); q.screenshot(path=SAIDA / "70-favorita.png")
-    ver("fica na conta", q.evaluate(FAVS) == ["astigmatica"])
+    ver("fica na conta", q.evaluate(FAVS) == ["cordel"])
+    q.keyboard.press("ArrowDown"); n = REAIS.index("cassete") - q.evaluate(MESA)["ponto"]; anda(q, n, 1); q.tap(".fav"); q.wait_for_timeout(700); d = q.evaluate(MESA)
+    ver("a da mesa vai para o comeco da mesa", CAMS[d["centro"]] == "cassete" and d["ponto"] == 0 and d["favo"] == 1 and d["vis"] == [i(REAIS[-1]), i("cassete"), 0], d)
     anda(q, 2); q.tap(".fav"); q.wait_for_timeout(700); d = q.evaluate(MESA)
-    ver("a segunda vai para depois da primeira", d["nome"] == "Nocta M" and d["ponto"] == 1 and d["vis"] == [i("astigmatica"), i("nocta"), 0], d)
-    anda(q, 3); q.tap(".fav"); anda(q, -9); d = q.evaluate(MESA)
-    ver("tres favoritas no comeco, na ordem em que foram marcadas", d["vis"] == [i("astigmatica"), i("nocta")] and q.evaluate(FAVS) == ["astigmatica", "nocta", "instanta"], (d, q.evaluate(FAVS)))
+    ver("a segunda vai para depois da primeira", d["nome"] == "Nocta M" and d["ponto"] == 1 and d["vis"] == [i("cassete"), i("nocta"), 0] and q.evaluate(FAVS) == ["cordel", "cassete", "nocta"], d)
     # no meio de um embalo vale a que esta escrita
     q.focus(".cam.centro"); [q.keyboard.press("ArrowRight") for _ in range(9)]; q.wait_for_timeout(200)
     r = q.evaluate("()=>{const n=document.querySelector('.ficha h2').textContent;const f=document.querySelector('.fav');const t=f.getAttribute('aria-pressed');f.click();return [n,document.querySelector('.ficha h2').textContent,t,f.getAttribute('aria-pressed')]}")
     ver("tocar no coracao com a mesa andando marca a que esta escrita", r[0] == r[1] and r[2] != r[3], r)
     q.wait_for_timeout(800); d = q.evaluate(MESA); ver("e a mesa para nela", d["nome"] == r[0] and abs(d["x"]) < 1, d)
-    q.tap(".fav"); q.wait_for_timeout(700)
     est2 = q.context.storage_state(); q.context.close()
     # outro dia: abre com as favoritas na frente
     q = pagina(b, storage_state=est2); q.goto(U); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(600); d = q.evaluate(MESA)
-    antes = q.evaluate(FAVS)
-    ver("ao abrir de novo a primeira favorita esta na frente", len(antes) >= 2 and d["ponto"] == 0 and CAMS[d["centro"]] == antes[0], (d, antes))
+    todas = q.evaluate(FAVS); antes = [c for c in todas if c in REAIS]; k = len(antes)
+    ver("ao abrir de novo a primeira favorita de cada andar esta na frente", k == 3 and d["ponto"] == 0 and CAMS[d["centro"]] == antes[0] and CAMS[d["a"][0]["c"]] == "cordel", (d, todas))
     for tema in ("branco", "preto", "macadamia"):
         ir(q, "#/ajustes"); q.wait_for_selector(".temas"); q.click("[data-t=%s]" % tema); ir(q, "#/mesa"); q.wait_for_timeout(900); q.screenshot(path=SAIDA / ("73-%s.png" % tema))
-    # so as favoritas
-    q.tap(".quais [data-q=fav]"); q.wait_for_timeout(500); d = q.evaluate(MESA); k = len(antes)
-    ver("Favoritas deixa so elas", d["so"] and d["pontos"] == k and d["favo"] == 0, d)
-    anda(q, 12); d = q.evaluate(MESA); ver("o foco do teclado fica na camera do centro", q.evaluate("document.activeElement===document.querySelector('.cam.centro')")); ver("e a mesa termina na ultima favorita", CAMS[d["centro"]] == antes[-1] and d["ponto"] == k - 1, (d, antes))
+    # so as favoritas: param nas pontas, e a prateleira com uma so espera nela
+    q.tap(".quais [data-q=fav]"); q.wait_for_timeout(500); d = q.evaluate(MESA)
+    ver("Favoritas deixa so elas, cada uma no seu andar", d["so"] and d["pontos"] == k and d["favo"] == 0 and d["a"][0]["vis"] == [i("cordel")] and d["a"][1]["vis"] == [i(x) for x in antes[:2]], d)
+    anda(q, 12); d = q.evaluate(MESA); ver("a mesa termina na ultima favorita", CAMS[d["centro"]] == antes[-1] and d["ponto"] == k - 1 and d["a"][0]["vis"] == [i("cordel")] and abs(d["a"][0]["x"]) < 1, (d, antes))
     ver("nada depois da ultima", q.evaluate("()=>[...document.querySelectorAll('.enfeite')].filter(e=>e.style.visibility!=='hidden').length") <= k - 1)
     q.screenshot(path=SAIDA / "71-so-favoritas.png")
-    q.touchscreen.tap(206, 400); camera_pronta(q, antes[-1]); ver("tocar abre a camera certa", True)
-    ir(q, "#/mesa"); q.wait_for_function("+getComputedStyle(document.querySelector('#veu')).opacity<.02&&!document.querySelector('#mesa').hidden"); q.wait_for_timeout(300); d = q.evaluate(MESA)
-    ver("ao voltar da camera a mesa esta igual", d["so"] and CAMS[d["centro"]] == antes[-1], d)
-    anda(q, 1 - k); anda(q, 1); nome = q.evaluate(MESA)["nome"]
+    q.touchscreen.tap(206, 540); camera_pronta(q, antes[-1]); ver("tocar abre a camera certa", True)
+    volta_da_camera(q); d = q.evaluate(MESA); ver("ao voltar da camera a mesa esta igual", d["so"] and CAMS[d["centro"]] == antes[-1], d)
+    # a unica da prateleira sai: o andar fica vazio e diz isso
+    q.tap('.plaquinha[data-a="0"]'); q.wait_for_timeout(300); q.tap(".fav"); q.wait_for_timeout(700); d = q.evaluate(MESA)
+    ver("andar sem favorita avisa e a ficha vai para o outro", d["a"][0]["vago"] and d["a"][0]["vis"] == [] and d["a"][0]["placa"] == "" and d["foco"] == 1 and CAMS[d["centro"]] in antes and not d["a"][1]["vago"], d)
+    q.screenshot(path=SAIDA / "75-andar-vazio.png"); q.click("#avisos button"); q.wait_for_timeout(700); d = q.evaluate(MESA)
+    ver("Desfazer traz ela de volta para a prateleira", d["foco"] == 0 and CAMS[d["centro"]] == "cordel" and not d["a"][0]["vago"] and q.evaluate(FAVS) == todas, (d, q.evaluate(FAVS)))
+    anda(q, 1 - k, 1); anda(q, 1); nome = q.evaluate(MESA)["nome"]
     q.tap(".fav"); q.wait_for_timeout(700); d = q.evaluate(MESA)
     ver("tirar dentro de Favoritas some com ela e mostra a vizinha", d["pontos"] == k - 1 and d["ponto"] == min(1, k - 2) and d["nome"] != nome and nome + " saiu" in q.inner_text("#avisos"), d)
     q.click("#avisos button"); q.wait_for_timeout(700); d = q.evaluate(MESA)
-    ver("Desfazer devolve no mesmo lugar", d["nome"] == nome and d["ponto"] == 1 and q.evaluate(FAVS) == antes, (d, q.evaluate(FAVS)))
+    ver("Desfazer devolve no mesmo lugar", d["nome"] == nome and d["ponto"] == 1 and q.evaluate(FAVS) == todas, (d, q.evaluate(FAVS)))
     q.tap(".quais [data-q=todas]"); q.wait_for_timeout(600); d = q.evaluate(MESA)
-    ver("Todas traz as outras sem sair da camera", d["nome"] == nome and d["pontos"] == N and d["favo"] == k, d)
+    ver("Todas traz as outras sem sair da camera", d["nome"] == nome and d["pontos"] == nR and d["favo"] == k and len(d["a"][0]["vis"]) == 3, d)
     # sair correndo para outra tela, e sem conexao
     anda(q, 6); alvo = CAMS[q.evaluate(MESA)["centro"]]
     q.evaluate("()=>{document.querySelector('.fav').click();location.hash='#/ajustes'}"); q.wait_for_selector(".temas"); ir(q, "#/mesa"); q.wait_for_timeout(900)
     ver("marcar e sair na mesma hora nao perde", q.evaluate(MESA)["cheio"] and alvo in q.evaluate(FAVS), (alvo, q.evaluate(FAVS)))
-    anda(q, 3); alvo = CAMS[q.evaluate(MESA)["centro"]]
+    anda(q, 5); alvo = CAMS[q.evaluate(MESA)["centro"]]
     q.context.set_offline(True); q.tap(".fav"); q.wait_for_timeout(900); q.context.set_offline(False); q.wait_for_timeout(900)
     ver("marcada sem conexao vai para a conta quando a conexao volta", alvo in q.evaluate(FAVS), (alvo, q.evaluate(FAVS)))
     # a pilula de envio nao cobre o seletor
@@ -177,33 +250,37 @@ def favoritas(b, est):
     q.evaluate("()=>{const h={'X-WM':'1','Content-Type':'application/json'};return fetch('/api/admin/users',{method:'POST',headers:h,body:JSON.stringify({username:'bia',password:'segredo2'})}).then(r=>r.status)}")
     q.tap(".quais [data-q=fav]"); q.wait_for_timeout(400); ir(q, "#/ajustes"); q.wait_for_selector("#ajustes .sair"); q.click("#ajustes .sair"); q.wait_for_selector("#entrar form")
     q.fill("#username", "bia"); q.fill("#password", "segredo2"); q.click("#entrar .forte"); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(700); d = q.evaluate(MESA)
-    ver("outra conta nao herda as favoritas", d["pontos"] == N and d["favo"] == 0 and not d["seletor"] and not d["so"] and not d["cheio"], d)
+    ver("outra conta nao herda as favoritas", d["pontos"] == nR and d["favo"] == 0 and not d["seletor"] and not d["so"] and not d["cheio"], d)
     # a sessao cai sem recarregar a pagina: a mesa e a mesma, a ordem tem de ser a da conta nova
     anda(q, 4 - d["ponto"]); q.tap(".fav"); q.wait_for_timeout(700)
     q.evaluate("()=>{const h={'X-WM':'1','Content-Type':'application/json'};return fetch('/api/logout',{method:'POST',headers:h}).then(r=>r.status)}"); q.tap(".fav"); q.wait_for_selector("#entrar form")
     q.fill("#username", "igor"); q.fill("#password", "segredo1"); q.click("#entrar .forte"); q.wait_for_selector("#mesa:not([hidden])"); q.wait_for_timeout(900); d = q.evaluate(MESA); f = q.evaluate(FAVS)
-    ver("trocar de conta sem recarregar usa a ordem da conta nova", d["favo"] == len(f) and f[:3] == antes[:3], (d, f, antes))
+    ver("trocar de conta sem recarregar usa a ordem da conta nova", d["favo"] == len([x for x in f if (x in FANT) == (d["foco"] == 0)]) and f[:4] == todas[:4], (d, f, todas))
     # tira todas: volta a ordem de sempre
-    q.evaluate("()=>{const h={'X-WM':'1','Content-Type':'application/json'};return fetch('/api/me/prefs',{method:'PATCH',headers:h,body:JSON.stringify({favorites:['nocta']})}).then(r=>r.status)}")
-    q.reload(); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(600); anda(q, -N); d = q.evaluate(MESA); q.tap(".fav"); q.wait_for_timeout(700); e = q.evaluate(MESA)
-    ver("tirar a ultima volta a ordem de sempre, no mesmo lugar", d["nome"] == e["nome"] == "Nocta M" and e["ponto"] == 1 and not e["seletor"] and e["vis"] == [0, 1, 2] and q.evaluate(FAVS) == [], (d, e))
-    # o coracao e o seletor cabem em todas as telas, em todas as cameras
-    q.evaluate("()=>{const h={'X-WM':'1','Content-Type':'application/json'};return fetch('/api/me/prefs',{method:'PATCH',headers:h,body:JSON.stringify({favorites:['telona','radio']})}).then(r=>r.status)}")
+    q.evaluate(PREF, ["nocta"]); q.reload(); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(600); q.focus(".cam.centro"); q.keyboard.press("ArrowDown"); d = q.evaluate(MESA); anda(q, -d["ponto"], 1); d = q.evaluate(MESA); q.tap(".fav"); q.wait_for_timeout(700); e = q.evaluate(MESA)
+    ver("tirar a ultima volta a ordem de sempre, no mesmo lugar", d["nome"] == e["nome"] == "Nocta M" and d["ponto"] == 0 and e["ponto"] == 1 and not e["seletor"] and e["vis"] == [0, 1, 2] and q.evaluate(FAVS) == [], (d, e))
+    # tudo cabe em todas as telas, em todas as cameras dos dois andares, com e sem o seletor
     est = q.context.storage_state()
-    for nome, w, h, t in (("bem-estreito", 320, 620, True), ("estreito", 360, 640, True), ("celular", 412, 820, True), ("deitado", 820, 375, True), ("deitado-pequeno", 640, 340, True), ("pc", 1366, 768, False), ("tablet", 834, 1112, True)):
-        z = pagina(b, w, h, t, storage_state=est); z.goto(U); z.wait_for_selector(".ficha h2"); z.wait_for_timeout(600); z.screenshot(path=SAIDA / ("72-%s.png" % nome))
-        z.emulate_media(reduced_motion="reduce"); z.focus(".cam.centro")
-        r = z.evaluate("""async n=>{const o=[],W=innerWidth,H=innerHeight,R=e=>e.getBoundingClientRect(),bate=(a,c)=>a.left<c.right-2&&c.left<a.right-2&&a.top<c.bottom-2&&c.top<a.bottom-2;const f=R(document.querySelector('.fav')),q=R(document.querySelector('.quais'));
-          for(const [k,a] of [['coracao',f],['seletor',q]])if(a.left<0||a.right>W||a.top<0||a.bottom>H||Math.min(a.width,a.height)<43.9)o.push(k+' '+[a.left,a.top,a.width,a.height]);
-          for(const e of document.querySelectorAll('.topo h1,.topo a'))if(bate(R(e),q))o.push('seletor x topo');
-          for(let i=0;i<n;i++){for(const s of ['h2','.epoca','.texto'])for(const e of document.querySelectorAll('.ficha '+s)){const g=document.createRange();g.selectNodeContents(e);for(const a of g.getClientRects())if(a.width&&bate(a,f))o.push(document.querySelector('.ficha h2').textContent+' '+s)}
-            for(const e of document.querySelectorAll('.pontos i')){const a=R(e);if(a.left<0||a.right>W||bate(a,f))o.push('pontos')}
-            const c=R(document.querySelector('.cam.centro svg'));if(c.top<q.bottom-30&&c.left<q.right&&c.right>q.left&&c.top<q.top)o.push('camera cobre o seletor');
-            document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));await new Promise(r=>setTimeout(r,30))}
-          return [...new Set(o)].slice(0,8).concat(document.querySelector('.ficha h2').textContent)}""", N)
-        ver(nome + ": coracao e seletor cabem e nao cobrem nada", r == ["Monóculo"], r); z.context.close()
-    q.evaluate("()=>{const h={'X-WM':'1','Content-Type':'application/json'};return fetch('/api/me/prefs',{method:'PATCH',headers:h,body:JSON.stringify({favorites:[]})}).then(r=>r.status)}")
-    q.context.close()
+    for favs in (["telona", "radio", "automato"], []):
+        q.evaluate(PREF, favs)
+        for nome, w, h, t in (("bem-estreito", 320, 620, True), ("curto", 320, 568, True), ("estreito", 360, 640, True), ("celular", 412, 820, True), ("deitado", 820, 375, True), ("deitado-pequeno", 640, 340, True), ("pc", 1366, 768, False), ("tablet", 834, 1112, True), ("tela-grande", 1920, 1080, False)):
+            z = pagina(b, w, h, t, storage_state=est); z.goto(U); z.wait_for_selector(".ficha h2"); z.wait_for_timeout(600); z.screenshot(path=SAIDA / ("72-%s%s.png" % (nome, "" if favs else "-sem")))
+            z.emulate_media(reduced_motion="reduce"); z.focus(".cam.centro")
+            r = z.evaluate("""async n=>{const o=[],W=innerWidth,H=innerHeight,$=s=>document.querySelector(s),R=e=>e.getBoundingClientRect(),bate=(a,c)=>a.left<c.right-2&&c.left<a.right-2&&a.top<c.bottom-2&&c.top<a.bottom-2;const f=R($('.fav')),tem=!$('.quais').hidden,q=tem?R($('.quais')):{left:0,right:0,top:0,bottom:0};
+              const baixo=W>H&&H<=560,sai=(k,a)=>{if(a.left<0||a.right>W||a.top<0||a.bottom>H)o.push(k+' fora '+[a.left,a.top,a.right,a.bottom].map(Math.round))};
+              for(const [k,a] of [['coracao',f],...(tem?[['seletor',q]]:[])]){sai(k,a);if(Math.min(a.width,a.height)<43.9)o.push(k+' pequeno')}
+              for(const e of document.querySelectorAll('.topo h1,.topo a'))if(getComputedStyle(e).visibility!=='hidden'&&bate(R(e),q))o.push('seletor x topo');
+              for(const e of document.querySelectorAll('.rotulo'))if(!baixo){const g=document.createRange();g.selectNodeContents(e);const a=R(g);sai('rotulo',a);for(const s of ['.quais','.topo h1','.prateleira','.seta.ant'])if($(s).offsetParent&&bate(a,R($(s))))o.push(e.textContent+' x '+s)}
+              const tecla=k=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true})),dorme=t=>new Promise(r=>setTimeout(r,t)),cam=a=>$('.cam[data-a="'+a+'"][tabindex="0"] svg'),vistas=new Set();
+              for(const a of [0,1]){tecla(a?'ArrowDown':'ArrowUp');for(let i=0;i<(a?n:9);i++){tecla('ArrowRight');await dorme(30);const nome=$('.ficha h2').textContent;vistas.add(nome);
+                for(const s of ['h2','.epoca','.texto'])for(const e of document.querySelectorAll('.ficha '+s)){const g=document.createRange();g.selectNodeContents(e);for(const r of g.getClientRects())if(r.width){sai(nome+' '+s,r);if(bate(r,f))o.push(nome+' x coracao');if(r.top<R($('.tampo')).top)o.push(nome+' '+s+' em cima da mesa')}}
+                for(const e of document.querySelectorAll('.pontos i')){const r=R(e);if(r.left<0||r.right>W||bate(r,f))o.push('pontos')}
+                for(const e of document.querySelectorAll('.plaquinha')){if(getComputedStyle(e).opacity<.1)continue;const r=R(e);sai('etiqueta '+nome,r);for(const s of ['.fav','.ficha h2'])if(bate(r,R($(s)))&&!(s==='.ficha h2'&&r.bottom<=R($('.ficha h2')).top+3))o.push('etiqueta '+nome+' x '+s)}
+                const c0=R(cam(0)),c1=R(cam(1)),p=R($('.prateleira')),t=R($('.tampo'));if(c0.top<-2)o.push('camera fora em cima '+Math.round(c0.top));if(Math.abs(c0.left+c0.width/2-W/2)>1||Math.abs(c1.left+c1.width/2-W/2)>1)o.push('fora do centro');
+                if(tem&&bate(c0,q)&&c0.top<q.top-2)o.push('camera cobre o seletor');if(c1.bottom<t.top||c0.bottom<p.top)o.push('camera no ar')}}
+              return [vistas.size,[...new Set(o)].slice(0,8)]}""", nR)
+            ver("%s%s: tudo cabe e nada cobre nada" % (nome, "" if favs else " sem favoritas"), r == [N, []], r); z.context.close()
+    q.evaluate(PREF, []); q.context.close()
 
 
 def leva4(pg, c):
@@ -370,8 +447,8 @@ try:
         ver("mesa com todas as cameras", pg.locator(".cam").count() == N and pg.inner_text(".ficha h2") == "Solara 35")
         pg.screenshot(path=SAIDA / "02-mesa.png")
 
-        if SO == "favoritas":
-            favoritas(b, pg.context.storage_state())
+        if SO == "mesa":
+            andares(b, pg.context.storage_state()); favoritas(b, pg.context.storage_state())
         if SO == "segurar":
             segurar(b, pg.context.storage_state())
         if SO == "leva4":
@@ -393,7 +470,7 @@ try:
         arrasta(330, 120, 400, 14, 25)
         pg.wait_for_timeout(1000)
         n1 = pg.locator(".cam.centro").get_attribute("data-i")
-        ver("arrastar desliza a mesa", int(n1) >= 1, n1)
+        ver("arrastar desliza a mesa", int(n1) >= 1, n1); pg.focus(".cam.centro"); pg.keyboard.press("ArrowDown")
         ver("arrastar nao abre camera", "camera" not in pg.url)
         topo = "()=>+getComputedStyle(document.querySelector('.cena .topo')).opacity"
         c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 200, "y": 400}]}); op = []
@@ -402,15 +479,13 @@ try:
         ver("o topo nao some com o dedo arrastando", pg.locator(".cena.puxando").count() == 1 and min(op) == 1, op)
         pg.screenshot(path=SAIDA / "03-mesa-arrastando.png")
         c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pg.wait_for_timeout(700)
-        for _ in range(N + 8):
-            arrasta(330, 60, 400, 4, 8); pg.wait_for_timeout(350)
-        pg.wait_for_timeout(900)
-        ver("para na ultima", pg.inner_text(".ficha h2") == "Monóculo")
+        anda(pg, len(REAIS) - 1 - pg.evaluate(MESA)["ponto"], 1)
+        ver("chega na ultima da mesa", pg.inner_text(".ficha h2") == "Monóculo")
         pg.screenshot(path=SAIDA / "03-mesa-fim.png")
 
         # tocar na camera: escurece e volta a iluminar ja no visor
         pg.evaluate("()=>{window.__v=[];const e=document.querySelector('#veu');const f=()=>{window.__v.push(+e.style.opacity||0);if(window.__v.length<400)requestAnimationFrame(f)};f()}")
-        pg.touchscreen.tap(206, 400)
+        pg.touchscreen.tap(206, 540)
         camera_pronta(pg, "monoculo")
         v = pg.evaluate("window.__v")
         ver("escurece por completo e volta", max(v) > 0.98 and v[-1] < 0.05 and pg.url.endswith("#/camera/monoculo"), str((max(v), v[-1])))
@@ -735,7 +810,7 @@ try:
             pg.screenshot(path=SAIDA / ("40-ajustes-%s.png" % tema)); ir(pg, "#/mesa"); pg.wait_for_timeout(700); pg.screenshot(path=SAIDA / ("41-mesa-%s.png" % tema))
         ver("tema fica na conta", pg.evaluate("fetch('/api/state').then(r=>r.json()).then(r=>r.user.prefs.theme)") == "macadamia")
         est = pg.context.storage_state()
-        favoritas(b, est); segurar(b, est)
+        andares(b, est); favoritas(b, est); segurar(b, est)
         for nome, w, h, t in (("bem-estreito", 320, 620, True), ("deitado", 820, 375, True), ("deitado-pequeno", 640, 340, True), ("pc", 1366, 768, False), ("tablet", 834, 1112, True)):
             q = pagina(b, w, h, t, storage_state=est); q.goto(U); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(700); q.screenshot(path=SAIDA / ("50-%s-mesa.png" % nome))
             for cid in CAMS:

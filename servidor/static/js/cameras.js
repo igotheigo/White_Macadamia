@@ -533,6 +533,8 @@ const corpos = {
    pixel = tamanho exato em pixels, para os quadradinhos sairem inteiros. rotulos/exemplo = nomes dos ajustes. paletas = cores proprias.
    placa = tamanho do canvas do letreiro quando ele e de pontinhos. mira = a tela da camera procura o que se mexe e conta para o filtro.
    pele: cores dos botoes na visao da camera. */
+/* as que nunca existiram ficam na prateleira; as outras, na mesa */
+const FANTASIA = new Set(['espiral', 'astigmatica', 'cordel', 'datilografa', 'cartucho', 'cupom', 'azulejo', 'itinerario', 'automato']);
 export const CAMERAS = [
   { id: 'solara', nome: 'Solara 35', epoca: 'Filme colorido, anos 70', texto: 'Dourado de fim de tarde, grão fino e uma ou outra entrada de luz.',
     formato: [3 / 4, 4 / 3], foto: 2560, video: 1280, ajustes: ['mix', 'grain', 'date'], padrao: { mix: 1, grain: 0.5, date: false },
@@ -654,7 +656,7 @@ export const CAMERAS = [
     formato: [1, 1], foto: 1800, video: 1080, ajustes: ['palette', 'mix', 'grain'], rotulos: { mix: 'Luz de fora', grain: 'Poeira' }, padrao: { mix: 0.5, grain: 0.4, palette: 0 },
     paletas: [['Vermelho', '#2a0402', '#e8402c', '#ffb09c'], ['Azul', '#020a2a', '#2f7fe0', '#b4d8ff'], ['Verde', '#02200f', '#2fb56e', '#baf5d0'], ['Amarelo', '#241600', '#f0b020', '#fff0b8']].map(([nome, a, b, c]) => ({ nome, cores: [a, b, c, b] })),
     pele: { botao: '#5e130c', icone: '#ffe3dc', disparo: '#fbf6ea', anel: '#5e130c', texto: '#fff1ee', topo: '#ffe3dc' } },
-].map((c) => ({ ...c, frente: `<svg viewBox="0 0 400 320" aria-hidden="true" focusable="false">${frentes[c.id]()}</svg>`, corpo: corpos[c.id] }));
+].map((c) => ({ ...c, fantasia: FANTASIA.has(c.id), frente: `<svg viewBox="0 0 400 320" aria-hidden="true" focusable="false">${frentes[c.id]()}</svg>`, corpo: corpos[c.id] }));
 
 export const PALETAS = [
   { nome: 'Mato', cores: ['#1f2b1a', '#5d6e45', '#95a673', '#dbe5b4'] },

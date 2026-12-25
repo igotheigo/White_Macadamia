@@ -1,8 +1,8 @@
 # White Macadamia
 
-Câmeras antigas (e algumas inventadas) em cima de uma mesa. A pessoa desliza a mesa, toca numa câmera, a tela escurece e volta já no visor dela, com o filtro ao vivo. Tira foto ou grava vídeo; tudo vai para a galeria privada dela no servidor. Para ter no celular, é só escolher na galeria e baixar: segure numa foto para começar a selecionar.
+Câmeras antigas em cima de uma mesa e câmeras inventadas numa prateleira acima dela. As duas deslizam juntas e dão a volta. A pessoa toca numa câmera, de qualquer andar, a tela escurece e volta já no visor dela, com o filtro ao vivo. Tira foto ou grava vídeo; tudo vai para a galeria privada dela no servidor. Para ter no celular, é só escolher na galeria e baixar: segure numa foto para começar a selecionar.
 
-O coração ao lado do nome marca a câmera como favorita: as favoritas ficam no começo da mesa, na ordem em que foram marcadas, e o seletor **Todas / Favoritas** deixa só elas. A escolha é de cada conta.
+O coração ao lado do nome marca a câmera como favorita: as favoritas ficam no começo do andar delas, na ordem em que foram marcadas, e o seletor **Todas / Favoritas** deixa só elas. A escolha é de cada conta.
 
 | Câmera | Época | Visual |
 |---|---|---|
