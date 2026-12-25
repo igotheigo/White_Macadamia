@@ -31,7 +31,8 @@ CAMERAS = {"solara": "Solara-35", "nocta": "Nocta-M", "festa": "Festa-27", "inst
            "lambe": "Lambe-lambe-21", "lunar": "Lunar-69", "ferrotipo": "Ferrotipo-56", "fecula": "Fecula-07", "disquete": "Disquete-97",
            "cassete": "Cassete-87", "estudio": "Estudio-74", "cartucho": "Cartucho-16", "astigmatica": "Astigmatica", "cordel": "Cordel", "datilografa": "Datilografa",
            "cupom": "Cupom", "lata": "Lata", "flip": "Flip-2005", "radio": "Radioamadora", "duas": "Duas-Cores-22", "mateira": "Mateira", "telona": "Telona",
-           "azulejo": "Azulejo", "itinerario": "Itinerario", "automato": "Automato"}
+           "azulejo": "Azulejo", "itinerario": "Itinerario", "automato": "Automato",
+           "espiral": "Espiral", "redonda": "Instanta-Redonda", "tintas": "Duas-Tintas", "destaca": "Destacavel-63", "miuda": "Miuda-98", "trocada": "Trocada-94", "fitinha": "Fitinha-2001", "monoculo": "Monoculo"}
 THEMES = ("macadamia", "branco", "preto")
 GB = 1024 ** 3
 MAX_FOTO = 40 * 1024 * 1024

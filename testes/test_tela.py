@@ -1,6 +1,6 @@
 """Uso de verdade no navegador, com camera e microfone de mentira. Uso: python testes/test_tela.py [pasta-das-fotos-de-tela]
 Precisa de: pip install playwright (com chromium) e ffmpeg. WM_CANAL=chrome usa o Chrome instalado (grava mp4).
-WM_SO=favoritas prova so a mesa e as favoritas, WM_SO=segurar so a selecao na galeria (um minuto; o completo leva uns quinze)."""
+WM_SO=favoritas prova so a mesa e as favoritas, WM_SO=segurar so a selecao na galeria, WM_SO=leva4 so as oito cameras da versao 9 (um minuto; o completo leva uns quinze)."""
 import json
 import os
 import subprocess
@@ -24,7 +24,8 @@ U = "http://127.0.0.1:%d" % PORTA
 OK = FALHA = 0
 CAMS = ["solara", "nocta", "festa", "instanta", "ciberlux", "fitacam", "bobina", "pixelito", "lambe", "lunar", "ferrotipo", "fecula", "disquete", "cassete", "estudio",
         "cartucho", "astigmatica", "cordel", "datilografa",
-        "cupom", "lata", "flip", "radio", "duas", "mateira", "telona", "azulejo", "itinerario", "automato"]
+        "cupom", "lata", "flip", "radio", "duas", "mateira", "telona", "azulejo", "itinerario", "automato",
+        "espiral", "redonda", "tintas", "destaca", "miuda", "trocada", "fitinha", "monoculo"]
 N = len(CAMS)
 
 
@@ -200,9 +201,82 @@ def favoritas(b, est):
             const c=R(document.querySelector('.cam.centro svg'));if(c.top<q.bottom-30&&c.left<q.right&&c.right>q.left&&c.top<q.top)o.push('camera cobre o seletor');
             document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));await new Promise(r=>setTimeout(r,30))}
           return [...new Set(o)].slice(0,8).concat(document.querySelector('.ficha h2').textContent)}""", N)
-        ver(nome + ": coracao e seletor cabem e nao cobrem nada", r == ["Autômato"], r); z.context.close()
+        ver(nome + ": coracao e seletor cabem e nao cobrem nada", r == ["Monóculo"], r); z.context.close()
     q.evaluate("()=>{const h={'X-WM':'1','Content-Type':'application/json'};return fetch('/api/me/prefs',{method:'PATCH',headers:h,body:JSON.stringify({favorites:[]})}).then(r=>r.status)}")
     q.context.close()
+
+
+def leva4(pg, c):
+    """Espiral, irmas da Instanta, Destacavel, Trocada, Fitinha e Monoculo: cada uma faz o que promete."""
+    r = pg.evaluate("""async()=>{const {Laboratorio,letreiro,papel,moldurinha}=await import('/js/filtros.js');const {paletasDe}=await import('/js/cameras.js');
+      const cv=document.createElement('canvas'),L=new Laboratorio(cv),f=document.createElement('canvas');f.width=f.height=480;const x=f.getContext('2d'),r={};
+      const tudo=()=>{const g=cv.getContext('webgl'),p=new Uint8Array(cv.width*cv.height*4);g.readPixels(0,0,cv.width,cv.height,g.RGBA,g.UNSIGNED_BYTE,p);return p},px=(X,Y)=>{const p=tudo(),k=((cv.height-1-Y)*cv.width+X)*4;return [p[k],p[k+1],p[k+2]]};
+      const enche=(c)=>{x.fillStyle=c;x.fillRect(0,0,480,480)},rev=(o)=>L.revelar(f,480,480,{w:480,h:480,t:1,semente:.9,mix:.5,grain:0,...o});
+      // espiral: quanto de tinta dentro do circulo; e a linha e UMA so (pinta a partir do centro e conta o que sobrou solto)
+      const tinta=()=>{const p=tudo(),W=cv.width;let s=0,n=0;for(let j=0;j<W;j++)for(let i=0;i<W;i++){if(Math.hypot(i-W/2,j-W/2)>W*.47)continue;n++;if(p[(j*W+i)*4]<128)s++}return s/n};
+      const E={camera:'espiral',w:960,h:960,grain:.55};enche('#fff');rev(E);const branco=tinta();enche('#000');rev(E);const preto=tinta();enche('#808080');rev(E);const meio=tinta();r.espiral=[branco,meio,preto];
+      const p=tudo(),W=960,on=new Uint8Array(W*W);for(let i=0;i<W*W;i++)on[i]=p[i*4]<128?1:0;let total=on.reduce((a,b)=>a+b,0),ini=-1;for(let k=0;k<40&&ini<0;k++)for(let a=0;a<64&&ini<0;a++){const i=(Math.round(W/2+k*Math.sin(a*.1))*W+Math.round(W/2+k*Math.cos(a*.1)));if(on[i])ini=i}
+      const fila=[ini];on[ini]=0;let ligados=0;while(fila.length){const q=fila.pop();ligados++;for(const d of [1,-1,W,-W,W+1,W-1,-W+1,-W-1]){const z=q+d;if(z>=0&&z<W*W&&on[z]){on[z]=0;fila.push(z)}}}r.linha=ligados/total;
+      const voltas=()=>{const q=tudo();let n=0,a=0;for(let i=W/2;i<W;i++){const b=q[(W/2*W+i)*4]<128?1:0;if(b&&!a)n++;a=b}return n};rev({...E,grain:0});const v0=voltas();rev({...E,grain:1});r.voltas=[v0,voltas()];enche('#000');rev({...E,palette:1});r.noite=tinta();
+      // redonda: canto e da cor da moldura mesmo com intensidade zero, e o meio nao
+      enche('#3a7');r.redonda=[0,1].map(q=>{rev({camera:'redonda',mix:0,palette:q});return [px(3,3),px(240,240)]});rev({camera:'redonda',mix:0});const j=papel(cv,'',{cor:'#17171a',redonda:true}),jd=j.getContext('2d').getImageData(Math.round(480*.07)+6,Math.round(480*.07)+6,1,1).data;r.janela=[jd[0],jd[1],jd[2],j.width,j.height];
+      // duas tintas: branco vira a cor, preto vira preto, e cor nenhuma escapa
+      r.tintas=[0,1,2,3].map(q=>{enche('#fff');rev({camera:'tintas',palette:q});const a=px(240,240);enche('#000');rev({camera:'tintas',palette:q});return [a,px(240,240)]});enche('#1040ff');rev({camera:'tintas'});r.azulao=px(240,240);
+      // destacavel: a borda de papel fica com intensidade zero; o meio e a cena
+      enche('#2060a0');rev({camera:'destaca',mix:0});r.destaca=[px(4,240),px(240,4),px(240,240)];
+      // trocada: cinza neutro sai esverdeado
+      enche('#909090');rev({camera:'trocada',mix:1});r.trocada=px(240,240);
+      // fitinha: letreiro so quando ligado; gravando muda
+      const s=document.createElement('canvas');s.width=640;s.height=480;const foto=(o)=>{const t=letreiro(s,'fitinha',{data:true,quando:new Date(2026,11,25,9,5),bateria:.6,seg:2,...o});return [t,s.toDataURL()]};const a=foto({}),b=foto({gravando:true}),d=foto({bateria:.1}),e=foto({data:false});r.fitinha=[a[0],b[1]!==a[1],d[1]!==a[1],e[0]];
+      // monoculo: slide no meio, parede da cor do plastico, e a parede apaga quando o slide e escuro
+      r.mono=[0,1,2,3].map(q=>{enche('#fff');rev({camera:'monoculo',palette:q});return px(240,66)});const meioM=px(240,240);enche('#000');rev({camera:'monoculo'});r.monoEscuro=[px(240,66),meioM,px(240,240),px(2,2)];
+      // miuda: cada moldura e uma; a legenda muda a imagem
+      const q=document.createElement('canvas');q.width=300;q.height=400;r.miuda=[0,1,2,3].map(k=>moldurinha(q,'',paletasDe('miuda')[k]).toDataURL()).filter((u,i,l)=>l.indexOf(u)===i).length;r.legenda=moldurinha(q,'oi',paletasDe('miuda')[0]).toDataURL()!==moldurinha(q,'',paletasDe('miuda')[0]).toDataURL();return r}""")
+    b, m, p = r["espiral"]
+    ver("espiral: linha fina no claro, media no cinza, grossa no escuro", b < .12 < m - .15 and .3 < m < .7 and p > .8, r["espiral"])
+    ver("espiral: e uma linha so, do centro ate a borda", r["linha"] > .995, r["linha"])
+    ver("espiral: o ajuste muda as voltas, e a paleta Noite inverte", 32 <= r["voltas"][0] <= 36 and 80 <= r["voltas"][1] <= 88 and r["noite"] > .85, (r["voltas"], r["noite"]))
+    ver("redonda: fora do circulo e a cor da moldura", r["redonda"][0][0] == [23, 23, 26] and r["redonda"][1][0] == [247, 243, 234] and r["redonda"][0][1][1] > 140, r["redonda"])
+    ver("redonda: no papel tambem nao aparece canto da foto", max(r["janela"][:3]) < 40 and r["janela"][3:] == [548, 639], r["janela"])
+    ver("duas tintas: so preto e a cor escolhida", all(sum(a) > 380 and max(z) < 60 for a, z in r["tintas"]) and len({tuple(a) for a, _ in r["tintas"]}) == 4 and r["azulao"][2] < r["azulao"][0], (r["tintas"], r["azulao"]))
+    ver("destacavel: a borda de papel nao some com a intensidade", min(r["destaca"][0] + r["destaca"][1]) > 190 and r["destaca"][2][2] > r["destaca"][2][0] + 60, r["destaca"])
+    ver("trocada: cinza vira verde-amarelado", r["trocada"][1] > r["trocada"][0] + 5 and r["trocada"][1] > r["trocada"][2] + 25, r["trocada"])
+    ver("fitinha: letreiro, REC e bateria de verdade; desligado some", r["fitinha"] == [True, True, True, False], r["fitinha"])
+    mo = r["mono"]
+    ver("monoculo: a parede tem a cor do plastico e acende com o slide", mo[0][0] > mo[0][2] + 60 and mo[1][2] > mo[1][0] + 60 and mo[2][1] > mo[2][0] + 40 and min(mo[3][:2]) > mo[3][2] + 40 and sum(r["monoEscuro"][0]) < sum(mo[0]) * .5 and sum(r["monoEscuro"][1]) > 600 and max(r["monoEscuro"][3]) < 8, (mo, r["monoEscuro"]))
+    ver("miuda: quatro molduras diferentes e legenda escrita", r["miuda"] == 4 and r["legenda"], (r["miuda"], r["legenda"]))
+
+    # Destacavel com o dedo: acompanha, volta se puxar pouco, termina se puxar bastante
+    apaga = "i=>fetch('/api/media/delete',{method:'POST',headers:{'X-WM':'1','Content-Type':'application/json'},body:JSON.stringify({ids:[i]})})"
+
+    def dedo(t, x=0):
+        c.send("Input.dispatchTouchEvent", {"type": "touch" + t, "touchPoints": [] if t == "End" else [{"x": x, "y": 300}]})
+
+    def puxa(de, ate, n=12, dt=20):
+        for i in range(1, n + 1):
+            dedo("Move", de + (ate - de) * i / n); pg.wait_for_timeout(dt)
+    FALTA = "()=>{const c=document.querySelector('.capa');return c?100-parseFloat(c.style.clipPath.split(' ')[1]):-1}"
+    ir(pg, "#/camera/destaca"); camera_pronta(pg, "destaca"); pg.wait_for_timeout(400); n0 = len(itens(pg)); pg.click(".disparo"); pg.wait_for_selector(".descola"); pg.wait_for_timeout(200)
+    larg = pg.evaluate("document.querySelector('.descola').clientWidth"); ver("destacavel: comeca coberta", pg.evaluate(FALTA) == 100 and larg > 200, larg)
+    dedo("Start", 360); puxa(360, 300); pg.wait_for_timeout(150); q = pg.evaluate(FALTA)
+    ver("destacavel: a dobra anda metade do dedo", abs(q - (100 - 60 / (2 * larg) * 100)) < 1.5, q)
+    dedo("End"); pg.wait_for_timeout(900); ver("destacavel: puxar pouco volta", pg.evaluate(FALTA) > 99.5, pg.evaluate(FALTA))
+    dedo("Start", 360); puxa(360, 120); pg.screenshot(path=SAIDA / "75-descola.png"); q = pg.evaluate(FALTA); dedo("End"); pg.wait_for_timeout(500); z = pg.evaluate(FALTA)
+    ver("destacavel: puxar bastante termina sozinho", q < 70 and -1 <= z < 10, (q, z))
+    pg.wait_for_selector(".descola", state="detached", timeout=4000); ver("destacavel: a foto foi guardada", len(espera_itens(pg, n0 + 1)) == n0 + 1)
+    pg.click(".disparo"); pg.wait_for_selector(".descola"); pg.wait_for_timeout(200); pg.touchscreen.tap(200, 300); pg.wait_for_selector(".descola", state="detached", timeout=3000)
+    ver("destacavel: um toque tambem descola", True)
+    pg.click(".disparo"); pg.wait_for_selector(".descola"); pg.wait_for_selector(".descola", state="detached", timeout=9000); ver("destacavel: sem ninguem mexer, descola sozinha", True)
+    pg.emulate_media(reduced_motion="reduce"); pg.click(".disparo"); pg.wait_for_selector(".descola"); pg.wait_for_timeout(200); pg.touchscreen.tap(200, 300); pg.wait_for_timeout(500)
+    ver("destacavel: com movimento reduzido, so esmaece", pg.evaluate("()=>{const c=document.querySelector('.capa');return !!c&&+getComputedStyle(c).opacity<.05&&c.style.clipPath==='inset(0px 0% 0px 0px)'}")); pg.wait_for_selector(".descola", state="detached", timeout=4000); pg.emulate_media(reduced_motion="no-preference")
+    f = espera_itens(pg, n0 + 4); ver("destacavel: as quatro foram guardadas", len(f) == n0 + 4, len(f))
+    for i in f[:4]:
+        pg.evaluate(apaga, i["id"])
+    # as molduras com legenda e cor
+    for cid, legenda in (("miuda", "meu gato"), ("redonda", "domingo"), ("tintas", "lagoa")):
+        ir(pg, "#/camera/" + cid); camera_pronta(pg, cid); pg.click(".regular"); pg.wait_for_timeout(600); pg.fill(".folha .campo input", legenda); pg.locator(".paletas button").nth(1).click(); pg.wait_for_timeout(500)
+        pg.screenshot(path=SAIDA / ("76-ajustes-%s.png" % cid)); pg.click(".fechar"); pg.wait_for_selector("dialog", state="detached", timeout=6000); n0 = len(itens(pg)); pg.click(".disparo"); f = espera_itens(pg, n0 + 1)
+        ver(cid + ": sai com a moldura escolhida", len(f) == n0 + 1 and f[0]["camera"] == cid, f[:1]); (SAIDA / ("foto-%s-legenda.jpg" % cid)).write_bytes(pg.request.get(U + "/media/%s/file" % f[0]["id"]).body()); pg.evaluate(apaga, f[0]["id"])
 
 
 def segurar(b, est):
@@ -300,6 +374,8 @@ try:
             favoritas(b, pg.context.storage_state())
         if SO == "segurar":
             segurar(b, pg.context.storage_state())
+        if SO == "leva4":
+            leva4(pg, pg.context.new_cdp_session(pg))
         if SO:
             ver("pagina sem erro de JS", not erros, str(erros[:5]))
             print("%d OK / %d FALHA   telas em %s" % (OK, FALHA, SAIDA)); raise SystemExit(1 if FALHA else 0)
@@ -326,24 +402,25 @@ try:
         ver("o topo nao some com o dedo arrastando", pg.locator(".cena.puxando").count() == 1 and min(op) == 1, op)
         pg.screenshot(path=SAIDA / "03-mesa-arrastando.png")
         c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pg.wait_for_timeout(700)
-        for _ in range(34):
+        for _ in range(N + 8):
             arrasta(330, 60, 400, 4, 8); pg.wait_for_timeout(350)
         pg.wait_for_timeout(900)
-        ver("para na ultima", pg.inner_text(".ficha h2") == "Autômato")
+        ver("para na ultima", pg.inner_text(".ficha h2") == "Monóculo")
         pg.screenshot(path=SAIDA / "03-mesa-fim.png")
 
         # tocar na camera: escurece e volta a iluminar ja no visor
         pg.evaluate("()=>{window.__v=[];const e=document.querySelector('#veu');const f=()=>{window.__v.push(+e.style.opacity||0);if(window.__v.length<400)requestAnimationFrame(f)};f()}")
         pg.touchscreen.tap(206, 400)
-        camera_pronta(pg, "automato")
+        camera_pronta(pg, "monoculo")
         v = pg.evaluate("window.__v")
-        ver("escurece por completo e volta", max(v) > 0.98 and v[-1] < 0.05 and pg.url.endswith("#/camera/automato"), str((max(v), v[-1])))
+        ver("escurece por completo e volta", max(v) > 0.98 and v[-1] < 0.05 and pg.url.endswith("#/camera/monoculo"), str((max(v), v[-1])))
 
         # cada camera: visor vivo, botoes no lugar, foto no formato certo
         esperado = {"solara": .75, "nocta": .75, "festa": .75, "instanta": 1440 * 1.14 / (1440 * 1.33), "ciberlux": .75, "fitacam": 4 / 3, "bobina": 4 / 3, "pixelito": 8 / 7,
                     "lambe": 1008 / 1308, "lunar": 1, "ferrotipo": .75, "fecula": .75, "disquete": 4 / 3, "cassete": 4 / 3, "estudio": 4 / 3,
                     "cartucho": 1, "astigmatica": .75, "cordel": 1036 / 1358, "datilografa": .75,
-                    "cupom": 1394 / 1952, "lata": .75, "flip": .75, "radio": 1.25, "duas": 4 / 3, "mateira": 4 / 3, "telona": 2.39, "azulejo": .75, "itinerario": 1, "automato": .75}
+                    "cupom": 1394 / 1952, "lata": .75, "flip": .75, "radio": 1.25, "duas": 4 / 3, "mateira": 4 / 3, "telona": 2.39, "azulejo": .75, "itinerario": 1, "automato": .75,
+                    "espiral": 1, "redonda": 1440 * 1.14 / (1440 * 1.33), "tintas": 1440 * 1.14 / (1440 * 1.33), "destaca": .75, "miuda": 1.174 / (4 / 3 + .425), "trocada": .75, "fitinha": 4 / 3, "monoculo": 1}
         for k, cid in enumerate(CAMS):
             ir(pg, "#/camera/" + cid); camera_pronta(pg, cid); pg.wait_for_timeout(500)
             viva = pg.evaluate("()=>{const c=document.querySelector('.imagem'),g=c.getContext('webgl'),p=new Uint8Array(4*64);g.readPixels(c.width/2-32,c.height/2,64,1,g.RGBA,g.UNSIGNED_BYTE,p);return new Set(p).size}")
@@ -438,7 +515,7 @@ try:
         # EV: +2 clareia e -2 escurece em TODAS as cameras, sem estourar para o lado errado
         ev = pg.evaluate("""async(cams)=>{const {Laboratorio}=await import('/js/filtros.js');const f=document.createElement('canvas');f.width=320;f.height=240;const x=f.getContext('2d');
           for(let i=0;i<16;i++){const v=50+i*8;x.fillStyle=`rgb(${v+20},${v},${v-10})`;x.fillRect(i*20,0,20,240);}const cv=document.createElement('canvas'),L=new Laboratorio(cv),r={};
-          for(const c of cams)r[c]=[-2,0,2].map(e=>{L.revelar(f,320,240,{camera:c,w:320,h:240,t:1,semente:.9,mix:['pixelito','cartucho','cordel','datilografa','cupom','azulejo','itinerario','automato'].includes(c)?.5:1,grain:0,ev:e});const g=cv.getContext('webgl'),p=new Uint8Array(320*240*4);g.readPixels(0,0,320,240,g.RGBA,g.UNSIGNED_BYTE,p);let s=0;for(let i=0;i<p.length;i+=4)s+=p[i]+p[i+1]+p[i+2];return s/p.length*4/3|0});return r}""", CAMS)
+          for(const c of cams)r[c]=[-2,0,2].map(e=>{L.revelar(f,320,240,{camera:c,w:320,h:240,t:1,semente:.9,mix:['pixelito','cartucho','cordel','datilografa','cupom','azulejo','itinerario','automato','espiral','tintas','monoculo'].includes(c)?.5:1,grain:0,ev:e});const g=cv.getContext('webgl'),p=new Uint8Array(320*240*4);g.readPixels(0,0,320,240,g.RGBA,g.UNSIGNED_BYTE,p);let s=0;for(let i=0;i<p.length;i+=4)s+=p[i]+p[i+1]+p[i+2];return s/p.length*4/3|0});return r}""", CAMS)
         for cid in CAMS:
             a, m_, z = ev[cid]
             ver("EV clareia e escurece: " + cid, a < m_ - 12 and z > m_ + 12, ev[cid])
@@ -497,7 +574,7 @@ try:
         # revelacoes de fantasia: o folheto sai da prensa (com titulo), a folha e batida linha por linha
         apaga = "i=>fetch('/api/media/delete',{method:'POST',headers:{'X-WM':'1','Content-Type':'application/json'},body:JSON.stringify({ids:[i]})})"
         CABE = "async()=>{const i=document.querySelector('.banho img'),m=i.getAnimations()[0];m.pause();m.currentTime=i.closest('.imprime')?2000:900;await i.decode();const a=i.getBoundingClientRect(),b=document.querySelector('.banho').getBoundingClientRect();return [a.top>=b.top-1&&a.bottom<=b.bottom+1&&a.left>=b.left-1&&a.right<=b.right+1,a.width/a.height,i.naturalWidth/i.naturalHeight]}"
-        for cid, tipo in (("cordel", "prensa"), ("datilografa", "digita"), ("cupom", "imprime"), ("radio", "recebe"), ("azulejo", "monta")):
+        for cid, tipo in (("cordel", "prensa"), ("datilografa", "digita"), ("cupom", "imprime"), ("radio", "recebe"), ("azulejo", "monta"), ("espiral", "gira")):
             ir(pg, "#/camera/" + cid); camera_pronta(pg, cid)
             if cid == "cordel":
                 pg.click(".regular"); pg.wait_for_timeout(600); pg.fill(".folha .campo input", "A chegada do gato valente no sertão")
@@ -523,6 +600,8 @@ try:
         ver("astigmatica: girar os raios fica guardado, em graus", pr["angle"] == .5 and "90°" in pg.inner_text(".folha"), (pr, pg.inner_text(".folha")))
         pg.screenshot(path=SAIDA / "25-ajustes-astigmatica.png"); pg.click(".fechar"); pg.wait_for_selector("dialog", state="detached", timeout=6000)
 
+        leva4(pg, c)
+
         # ir direto de uma camera para outra encerra a revelacao da anterior
         ir(pg, "#/camera/lambe"); camera_pronta(pg, "lambe"); antes = len(itens(pg)); pg.click(".disparo"); pg.wait_for_selector(".banho")
         ir(pg, "#/camera/nocta"); camera_pronta(pg, "nocta")
@@ -546,7 +625,7 @@ try:
         pg.click(".timer"); pg.click(".timer")
 
         # video com som, em pedacos
-        for q, cid in enumerate(("fitacam", "cassete")):
+        for q, cid in enumerate(("fitacam", "fitinha")):
             ir(pg, "#/camera/" + cid); camera_pronta(pg, cid)
             pg.click(".modo [data-m=video]"); pg.click(".disparo")
             pg.wait_for_selector(".gravando", timeout=8000); pg.wait_for_timeout(7000)

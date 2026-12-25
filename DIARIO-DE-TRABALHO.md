@@ -96,3 +96,15 @@ Também pedido: tudo que é visual segue o `APPLE.md`. A foto ia sozinha para o 
 - A grade não é mais redesenhada ao entrar e sair da seleção (só muda a marca).
 - `WM_SO=segurar python testes/test_tela.py` prova só esta parte.
 - NÃO verificado em celular real: a vibração e o menu "salvar imagem" do Chrome (no teste ele é imitado, o navegador de teste não abre sozinho).
+
+### 25/12/2026 - versão 9: mais oito câmeras (37 no total)
+- O Igor pediu mais câmeras reais (podiam ser variantes), algumas fantasiosas e uma da foto em espiral, ideia dele. De 22 (`white-macadamia/IDEIAS-LEVA-4.md`, no projeto do Claude) escolheu 1, 2, 3, 5, 6, 8, 10 e 11. **As outras estão descartadas: não oferecer de novo.**
+- Espiral: a foto é lida no meio da linha, por isso a borda sai lisa. O teste confere que é uma linha só, ligada do centro à borda. O corpo é um caracol.
+- Instanta Redonda e Duas Tintas: irmãs da Instanta, mesmo papel com outra cor. A Miúda tem papel próprio, com estampa; a legenda vai numa etiqueta lisa.
+- Destacável: a dobra anda metade do dedo, porque o papel dobra ao meio. Puxar pouco volta; bastante termina; tocar descola; sem mexer, descola sozinha em 3,6 s. A foto já está sendo enviada.
+- A borda da Destacável e o canto da Redonda têm final próprio (`FINS`), para não sumirem quando a intensidade baixa.
+- Fitinha: a bateria do letreiro é a do aparelho, quando o navegador conta. O letreiro pode ser desligado nos ajustes.
+- Monóculo: a parede do tubo brilha com a luz da própria foto.
+- Os pontinhos embaixo da mesa agora diminuem conforme o número de câmeras (`--n`).
+- `WM_SO=leva4 python testes/test_tela.py` prova só esta parte.
+- NÃO verificado em celular real: as oito novas. Atenção à nitidez da Espiral no visor e ao puxar da Destacável.

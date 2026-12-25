@@ -31,6 +31,12 @@ const ladrilho = (x, y, t, a = '#1f3f94', b = '#6f97d6') => { const q = t * 0.36
 /* manchas de camuflagem da Mateira: cabem num quadrado de 120 que se repete */
 const manchas = (e = 1) => cam(`M10 20q18 -16 38 -4t34 2q10 12 -8 18t-34 6t-30 -22Z`, '#465634') + cam(`M64 70q20 -14 40 2t4 26q-20 12 -36 0t-8 -28Z`, '#8a9468') + cam(`M8 84q12 -12 26 -4t10 20q-14 10 -28 4t-8 -20Z`, '#38452a') + (e ? cam(`M86 8q14 -6 24 4t-2 16q-14 4 -20 -4t-2 -16Z`, '#8a9468') : '');
 
+/* a linha do caracol: espiral de r0 a r1, mais grossa em alguns trechos, como a foto que ela faz. Devolve o contorno para preencher */
+const caracol = (cx, cy, r0, r1, voltas, g, a0 = 0, onda = 0.45) => { const N = Math.round(voltas * 40), q = (i, s) => { const k = i / N, a = a0 + k * voltas * 2 * Math.PI, w = g * (1 + onda * Math.sin(a * 1.63 + 1)) * Math.min(1, k * N / 14, (N - i) / 14 + 0.12), z = r0 + (r1 - r0) * k + s * w / 2; return `${n(cx + z * Math.cos(a))} ${n(cy + z * Math.sin(a))}`; };
+  return 'M' + Array.from({ length: N + 1 }, (_, i) => q(i, 1)).join('L') + 'L' + Array.from({ length: N + 1 }, (_, i) => q(N - i, -1)).join('L') + 'Z'; };
+/* foto da Instanta saindo da fresta */
+const saindo = (x, y, w, h, cor, dentro) => ret(x, y, w, h, 3, cor) + dentro;
+
 /* as 16 cores do Cartucho (as mesmas do filtro) */
 export const DEZESSEIS = ['#0d0b1a', '#2b2452', '#6b2a5c', '#0f6b54', '#a3542e', '#5c5966', '#bfc1c8', '#fff5e6', '#f0335c', '#ff991f', '#ffe04a', '#2ed65c', '#33a6ff', '#8577a8', '#ff82ab', '#ffcfa1'];
 
@@ -235,6 +241,54 @@ const frentes = {
     + ret(86, 82, 228, 196, 40, '#a5b8c9') + cam('M126 82H274A40 40 0 0 1 314 122V126H86V122A40 40 0 0 1 126 82Z', '#c0cfdc') + cam('M86 246H314V238A40 40 0 0 1 274 278H126A40 40 0 0 1 86 238Z', '#8599ad')
     + ret(112, 106, 176, 122, 34, '#26303a') + ret(120, 114, 160, 106, 28, '#1a2129') + ret(142, 238, 116, 26, 8, '#26303a') + Array.from({ length: 9 }, (_, i) => { const a = [6, 12, 16, 10, 18, 9, 15, 12, 6][i]; return ret(150 + i * 11.6, 251 - a / 2, 6, a, 2, '#ffae33'); }).join('')
     + [[104, 100], [296, 100], [104, 258], [296, 258]].map(([x, y]) => parafuso(x, y)).join('') + lente(200, 167, 48, { anel: '#5d7085', anel2: '#33404d', vidro: '#c5301f', fundo: '#2a0a08' }) + cir(138, 167, 6, '#ffae33') + cir(262, 167, 6, '#7dff9b'),
+  /* quarta leva: Espiral foi ideia dele; as outras sao variantes das que ja existiam, e o Monoculo */
+  espiral: () => cam('M296 176L322 92', 'none', 'stroke="#e08a63" stroke-width="9" stroke-linecap="round"') + cam('M322 188L356 112', 'none', 'stroke="#c96f49" stroke-width="9" stroke-linecap="round"') + cir(323, 88, 12, '#fffaf0') + cir(326, 86, 6, '#231f22') + cir(357, 108, 12, '#fffaf0') + cir(360, 106, 6, '#231f22')
+    + cam('M36 300Q30 284 62 280Q150 268 232 262Q276 256 284 206Q288 168 320 168Q354 170 352 208Q350 262 314 288Q302 300 280 300Z', '#e08a63') + cam('M284 206Q288 168 320 168Q354 170 352 208Q351 186 324 182Q300 180 296 214Q290 256 250 270Q268 252 276 236Q282 222 284 206Z', '#eea683') + cam('M36 300Q32 290 48 286Q60 292 120 292H306Q296 300 280 300Z', '#c96f49')
+    + cam('M320 214Q330 222 341 213', 'none', 'stroke="#8f4527" stroke-width="4" stroke-linecap="round"')
+    + cir(172, 168, 118, '#f6efe0') + cam('M172 50A118 118 0 0 1 172 286A118 118 0 0 1 90 253A118 118 0 0 0 254 86A118 118 0 0 0 172 50Z', '#e6dcc6') + cam(caracol(172, 168, 56, 112, 3, 9.5), '#231f22')
+    + lente(172, 168, 52, { anel: '#231f22', anel2: '#3d383c', vidro: '#4a5f74' }),
+
+  redonda: () => ret(118, 262, 164, 40, 3, '#17171a') + ret(122, 262, 156, 40, 2, '#232328') + cam('M150 266A60 60 0 0 0 250 266Z', '#d9c9a8') + cam('M164 280L190 266H230L240 277A60 60 0 0 1 164 280Z', '#7f9c8c')
+    + cir(200, 158, 114, '#2b2b30') + cam('M86 158A114 114 0 0 1 314 158Q314 74 200 62Q86 74 86 158Z', '#3f3f46') + cam('M98 206A114 114 0 0 0 302 206Q262 262 200 262T98 206Z', '#1d1d21')
+    + ret(66, 214, 268, 60, 20, '#2b2b30') + ret(66, 214, 268, 16, 8, '#3f3f46') + ret(96, 252, 208, 11, 5.5, '#0e0e10') + ret(66, 236, 268, 5, 0, '#f3c14b')
+    + ret(238, 74, 40, 28, 9, '#17171a') + ret(244, 80, 28, 16, 5, '#7f9fae') + cir(136, 98, 13, '#17171a') + cir(136, 97, 9.5, '#f3c14b') + txt(286, 231, 12, 'redonda', '#f4ead6', 'font-weight="700" text-anchor="end" letter-spacing="-.2"')
+    + lente(200, 152, 66, { anel: '#f4ead6', anel2: '#17171a', vidro: '#8a5a34' }),
+
+  tintas: () => saindo(118, 262, 164, 40, '#17171a', ret(130, 262, 140, 27, 1, '#ffd21f') + cam('M130 289L166 268L190 281L222 262H270V289Z', '#2a2510'))
+    + cam('M96 100Q98 78 120 78H280Q302 78 304 100L316 200H84Z', '#ffd21f') + cam('M96 100Q98 78 120 78H280Q302 78 304 100L305 108H95Z', '#ffe169') + cam('M200 78H280Q302 78 304 100L316 200H200Z', '#232327') + cam('M200 78H280Q302 78 304 100L305 108H200Z', '#38383e')
+    + ret(60, 194, 140, 80, 0, '#ffd21f') + cam('M80 194H200V274H80A20 20 0 0 1 60 254V214A20 20 0 0 1 80 194Z', '#f2c00f') + cam('M200 194H320A20 20 0 0 1 340 214V254A20 20 0 0 1 320 274H200Z', '#17171a') + cam('M80 194H200V208H61A20 20 0 0 1 80 194Z', '#ffe169') + cam('M200 194H320A20 20 0 0 1 339 208H200Z', '#38383e') + cam('M60 194h20a20 20 0 0 0 -20 20Z', '#0000')
+    + ret(96, 252, 208, 11, 5.5, '#0c0c0e') + flash(112, 92, 72, 32, 8) + ret(240, 92, 46, 32, 8, '#0c0c0e') + ret(247, 98, 32, 20, 5, '#7f9fae')
+    + ['#ff5d73', '#4fc3e8', '#5fcf7c', '#ffd21f'].map((c, i) => cir(226 + i * 26, 231, 8.5, c)).join('') + txt(80, 238, 15, 'duas tintas', '#232327', 'font-weight="800" letter-spacing="-.4"')
+    + lente(200, 168, 56, { anel: '#f6f3ea', anel2: '#232327', vidro: '#3a5f86' }),
+
+  destaca: () => cam('M318 196H372L366 206L372 216L366 226L372 236H318Z', '#fbf6ea') + ret(318, 196, 14, 40, 0, '#e0d6c0') + cam('M340 216h14m-6 -7l7 7l-7 7', 'none', 'stroke="#c9533a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"')
+    + ret(120, 56, 160, 40, 9, '#8f979f') + ret(120, 56, 160, 13, 6, '#c3c9cf') + ret(134, 66, 44, 22, 5, '#22282f') + ret(139, 70, 34, 14, 3, '#7f9fae') + ret(222, 66, 44, 22, 5, '#22282f') + ret(227, 70, 34, 14, 3, '#d9a24a')
+    + ret(48, 88, 280, 196, 18, '#c3c9cf') + ret(48, 88, 280, 18, 9, '#e1e5e8') + ret(48, 266, 280, 18, 9, '#8f979f') + ret(60, 108, 256, 156, 8, '#34506b') + ret(60, 108, 256, 10, 5, '#44637f') + ret(60, 254, 256, 10, 5, '#273e54')
+    + ret(110, 104, 156, 166, 8, '#1c242d') + ret(120, 113, 136, 148, 6, '#2b3743') + ret(129, 121, 118, 132, 5, '#1c242d') + ret(138, 129, 100, 116, 4, '#2b3743') + ret(112, 270, 152, 30, 6, '#8f979f') + ret(112, 270, 152, 8, 4, '#c3c9cf') + txt(78, 246, 13, '63', '#dfe5ea', 'font-weight="800"')
+    + ret(126, 128, 124, 122, 14, '#c3c9cf') + ret(126, 128, 124, 12, 6, '#e1e5e8') + lente(188, 189, 52, { anel: '#22282f', anel2: '#4b5661', vidro: '#4f4a7a' }) + cir(238, 140, 5, '#c9533a'),
+
+  miuda: () => saindo(146, 38, 108, 80, '#f7c9cf', [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]].map(([i]) => cir(155 + i * 18, 46, 3.4, '#fff6ef')).join('') + [0, 1, 2, 3].map((i) => cir(150, 60 + i * 15, 3, '#fff6ef') + cir(250, 60 + i * 15, 3, '#fff6ef')).join('') + ret(157, 54, 86, 66, 2, '#9fc7b4') + cam('M157 112L186 82L206 100L224 86L243 106V120H157Z', '#5f9a87') + cir(222, 70, 7, '#fff1c4'))
+    + cam('M200 88C286 88 320 128 320 190S286 300 200 300S80 252 80 190S114 88 200 88Z', '#a6d6ee') + cam('M200 88C286 88 320 128 320 190Q314 108 200 104T80 190C80 128 114 88 200 88Z', '#c8e8f7') + cam('M86 226Q114 284 200 284T314 226C302 276 262 300 200 300S98 276 86 226Z', '#83b9d6')
+    + ret(136, 100, 128, 11, 5.5, '#3b6076') + flash(222, 124, 52, 36, 12) + ret(134, 126, 32, 26, 9, '#3b6076') + ret(139, 131, 22, 16, 5, '#c8e8f7') + cir(104, 176, 11, '#83b9d6') + cir(104, 174, 9, '#f7a3ae') + txt(200, 288, 14, 'miúda', '#35586d', 'font-weight="800" text-anchor="middle" letter-spacing="-.3"')
+    + lente(200, 208, 60, { anel: '#f4fafd', anel2: '#3b6076', vidro: '#6a5aa0' }),
+
+  trocada: () => cam('M140 104L158 66Q162 58 172 58H228Q238 58 242 66L260 104Z', '#5b7d2c') + cam('M154 74L158 66Q162 58 172 58H228Q238 58 242 66L246 74Z', '#759c3d') + ret(180, 72, 40, 20, 5, '#1c2413')
+    + ret(76, 84, 40, 20, 7, '#d8428f') + ret(76, 84, 40, 7, 3.5, '#ea74b0') + ret(284, 78, 36, 24, 7, '#45611f') + cir(270, 88, 9, '#ffe04a') + ret(48, 100, 304, 200, 26, '#5b7d2c') + ret(48, 100, 304, 22, 11, '#759c3d') + ret(48, 276, 304, 24, 12, '#45611f')
+    + ret(48, 138, 304, 122, 0, '#e3cf3a') + ret(48, 138, 304, 7, 0, '#c4b024') + ret(48, 253, 304, 7, 0, '#c4b024') + Array.from({ length: 33 }, (_, i) => { const x = 62 + (i % 11) * 27.6, y = 162 + Math.floor(i / 11) * 38; return Math.hypot(x - 200, y - 198) < 92 ? '' : cir(x, y, 3, '#c4b024'); }).join('')
+    + txt(68, 291, 13, 'TROCADA', '#eaf3cf', 'font-weight="800" letter-spacing="1.6"') + txt(332, 291, 13, '94', '#ffe04a', 'font-weight="800" text-anchor="end"') + lente(200, 198, 80, { anel: '#d8428f', anel2: '#2a2030', vidro: '#1f7f86' }) + cir(320, 158, 6, '#2aa7a6'),
+
+  fitinha: () => ret(318, 110, 28, 158, 14, '#2c333d') + ret(326, 128, 6, 122, 3, '#414b58') + ret(196, 270, 88, 30, 8, '#4f5b69')
+    + ret(150, 158, 30, 18, 4, '#7d8a99') + ret(150, 214, 30, 18, 4, '#7d8a99') + ret(30, 128, 130, 116, 12, '#c4cdd7') + ret(30, 128, 130, 12, 6, '#dfe5eb') + ret(30, 232, 130, 12, 6, '#9aa6b3') + ret(42, 146, 106, 80, 5, '#1a1f26') + ret(47, 151, 96, 70, 3, '#7cc3e4') + cam('M47 221V196L74 176L94 194L112 182L143 206V221Z', '#3f8f5b') + ret(53, 157, 14, 7, 1.5, '#fff') + cir(114, 160, 4, '#ff2d2d') + ret(121, 157, 16, 5, 1.5, '#fff')
+    + ret(176, 76, 148, 200, 26, '#c4cdd7') + ret(176, 76, 148, 26, 13, '#dfe5eb') + ret(176, 250, 148, 26, 13, '#9aa6b3') + ret(186, 58, 92, 26, 8, '#4f5b69') + ret(194, 64, 44, 12, 4, '#2c333d') + cir(262, 70, 6, '#ff5a4d')
+    + ret(192, 206, 116, 40, 8, '#2f6fd0') + ret(192, 206, 116, 9, 4, '#5a93e6') + txt(202, 236, 19, 'fitinha', '#fff', 'font-weight="800" letter-spacing="-.5"') + txt(300, 235, 12, '2001', '#cfe0fb', 'font-weight="700" text-anchor="end"')
+    + lente(250, 148, 52, { anel: '#4f5b69', anel2: '#2c333d', vidro: '#5a3f7a' }),
+
+  monoculo: () => { const mini = (x, y, g, a, b, c) => `<g transform="rotate(${g} ${x} ${y})">` + cam(`M${x - 26} ${y - 46}H${x + 26}L${x + 38} ${y + 46}H${x - 38}Z`, a) + cam(`M${x - 26} ${y - 46}H${x + 26}L${x + 28} ${y - 32}H${x - 28}Z`, b) + ret(x - 42, y + 38, 84, 16, 4, c) + cir(x, y - 4, 15, c) + cir(x, y - 4, 10, '#141518') + '</g>';
+    const elo = Array.from({ length: 14 }, (_, i) => cir(200 + 30 * Math.sin(i * 0.4488), 50 - 21 * Math.cos(i * 0.4488), 4.4, i % 2 ? '#c9a24a' : '#e6c877')).join('');
+    return mini(72, 246, -9, '#2f7fd0', '#5b9fe6', '#1f5c9c') + mini(330, 246, 9, '#2fa46a', '#58c18c', '#1f7a4c') + elo + ret(189, 72, 22, 22, 6, '#a8281c')
+      + cam('M136 90H264Q274 90 276 100L306 268H94L124 100Q126 90 136 90Z', '#dc3a2b') + cam('M136 90H264Q274 90 276 100L279 116H121L124 100Q126 90 136 90Z', '#f0604f') + cam('M264 90Q274 90 276 100L306 268H276L250 90Z', '#b92c1f')
+      + ret(82, 260, 236, 40, 10, '#a8281c') + ret(82, 260, 236, 10, 5, '#dc3a2b') + ret(98, 282, 204, 10, 5, '#fbf6ea') + txt(200, 252, 13, 'monóculo', '#ffe3dc', 'font-weight="700" font-style="italic" text-anchor="middle" letter-spacing=".2"')
+      + lente(200, 176, 58, { anel: '#8f1f15', anel2: '#5e130c', vidro: '#e0a03e', fundo: '#1a0705' }); },
 };
 
 /* ---------------------------------------------------------------- costas (visao da camera)
@@ -434,11 +488,48 @@ const corpos = {
     const paraf = L.deitado ? '' : [[18, H - 34], [W - 18, H - 34]].map(([x, y]) => parafuso(x, y)).join('');
     return ret(0, 0, W, H, 0, '#a5b8c9') + ret(0, 0, W, topo, 0, '#c0cfdc') + ret(0, topo - 3, W, 3, 0, '#8599ad') + (L.deitado ? '' : ret(0, H - 14, W, 14, 0, '#8599ad')) + paraf + d
       + moldura(v, 15, 22, '#26303a') + moldura(v, 5, 12, '#0d0508') + placa(L, 'AUTÔMATO', '#33404d', 'font-weight="800" letter-spacing="2.6"', 15); },
+  espiral: (L) => { const { W, H, visor: v, topo } = L, cx = v.x + v.w / 2, cy = v.y + v.h / 2, R = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)), r0 = v.w / 2;
+    return ret(0, 0, W, H, 0, '#322b2f') + cam(caracol(cx, cy, r0, R + 20, (R + 20 - r0) / 26, 11, 0.6, 0.4), '#3f363b') + ret(0, 0, W, topo, 0, '#e08a63') + ret(0, topo - 5, W, 5, 0, '#c96f49') + (L.deitado ? '' : ret(0, H - 14, W, 14, 0, '#c96f49'))
+      + moldura(v, 12, 14, '#e08a63') + moldura(v, 6, 8, '#231f22') + placa(L, 'Espiral', '#3a1a0c', 'font-weight="700" font-style="italic" letter-spacing=".2"', 19); },
+
+  redonda: (L) => { const { W, H, visor: v, topo } = L, f = L.deitado ? H - 22 : L.faixa;
+    return ret(0, 0, W, H, 0, '#2b2b30') + ret(0, 0, W, topo, 0, '#3f3f46') + ret(0, f - 4, W, 8, 0, '#f3c14b') + (L.deitado ? '' : ret(W * 0.18, H - 20, W * 0.64, 9, 4.5, '#0e0e10'))
+      + moldura(v, 14, 18, '#3f3f46') + moldura(v, 8, 12, '#0e0e10') + placa(L, 'Instanta Redonda', '#f4ead6', 'font-weight="700" letter-spacing="-.4"', 18); },
+
+  tintas: (L) => { const { W, H, visor: v, topo, sobra: s } = L, C = ['#ff5d73', '#4fc3e8', '#5fcf7c', '#ffd21f']; let d = '';
+    if (s && s.h > 46) { const r = Math.min(20, s.h / 2 - 10), my = s.y + s.h / 2, p = r * 2 + 16; d = ret(W / 2 - p * 2 - 6, my - r - 9, p * 4 + 12, r * 2 + 18, r + 9, '#17171a') + C.map((c, i) => cir(W / 2 + (i - 1.5) * p, my, r, c) + cir(W / 2 + (i - 1.5) * p - r * 0.32, my - r * 0.34, r * 0.18, '#ffffffb0')).join(''); }
+    return ret(0, 0, W, H, 0, '#ffd21f') + cam(`M${n(W * 0.62)} 0H${W}V${H}H${n(W * 0.38)}Z`, '#26262b') + ret(0, 0, W, topo, 0, '#17171a') + ret(0, topo - 4, W, 4, 0, '#f6f3ea') + (L.deitado ? '' : ret(0, H - 14, W, 14, 0, '#17171a')) + d
+      + moldura(v, 13, 12, '#f6f3ea') + moldura(v, 9, 9, '#17171a') + placa(L, 'duas tintas', '#ffd21f', 'font-weight="800" letter-spacing="-.4"', 19); },
+
+  destaca: (L) => { const { W, H, visor: v, topo, sobra: s } = L; let d = '';
+    if (s && s.h > 46) { const h = Math.min(46, s.h - 8), w = Math.min(W * 0.6, 262), y = s.y + (s.h - h) / 2, x = W - w, z = h / 4;
+      d = cam(`M${n(x)} ${n(y)}H${W}V${n(y + h)}H${n(x)}l${n(z * 0.7)} ${n(-z)}l${n(-z * 0.7)} ${n(-z)}l${n(z * 0.7)} ${n(-z)}Z`, '#fbf6ea') + ret(W - 10, y, 10, h, 0, '#e0d6c0') + cam(`M${n(x + 58)} ${n(y + h / 2)}h-24m9 -9l-9 9l9 9`, 'none', 'stroke="#c9533a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"') + txt(x + 72, y + h / 2 + 5, 14.5, 'filme de descolar', '#5b4630', 'font-weight="700"'); }
+    return trama('tr-destaca', '<rect width="8" height="8" fill="#34506b"/><circle cx="2" cy="2" r="1.3" fill="#2d4760"/><circle cx="6" cy="6" r="1.3" fill="#2d4760"/>', 8) + ret(0, 0, W, H, 0, 'url(#tr-destaca)') + ret(0, 0, W, topo, 0, '#c3c9cf') + ret(0, topo - 5, W, 5, 0, '#8f979f') + (L.deitado ? '' : ret(0, H - 16, W, 16, 0, '#c3c9cf') + ret(0, H - 16, W, 4, 0, '#e1e5e8')) + d
+      + moldura(v, 13, 9, '#c3c9cf') + moldura(v, 9, 6, '#1c242d') + placa(L, 'Destacável 63', '#2b3743', 'font-weight="700" letter-spacing="-.1"', 17); },
+
+  miuda: (L) => { const { W, H, visor: v, topo, sobra: s } = L; let d = '';
+    if (s && s.h > 44) { const w = Math.min(W * 0.6, 260), my = s.y + s.h / 2; d = ret(W / 2 - w / 2, my - 7, w, 14, 7, '#3b6076') + [-1, 1].map((k) => cir(W / 2 + k * (w / 2 + 26), my, 12, '#83b9d6') + cir(W / 2 + k * (w / 2 + 26), my - 2, 10, k < 0 ? '#f7a3ae' : '#ffe08a')).join(''); }
+    return ret(0, 0, W, H, 0, '#a6d6ee') + cam(`M0 0H${W}V${n(topo)}Q${n(W / 2)} ${n(topo + (L.deitado ? 0 : 14))} 0 ${n(topo)}Z`, '#c8e8f7') + (L.deitado ? '' : cam(`M0 ${H}V${n(H - 16)}Q${n(W / 2)} ${n(H - 30)} ${W} ${n(H - 16)}V${H}Z`, '#83b9d6')) + d
+      + moldura(v, 14, 20, '#f4fafd') + moldura(v, 7, 13, '#3b6076') + placa(L, 'miúda 98', '#35586d', 'font-weight="800" letter-spacing="-.4"', 20); },
+
+  trocada: (L) => { const { W, H, visor: v, topo, sobra: s } = L, a = s ? Math.min(s.h, 64) : 0;
+    return trama('tr-trocada', '<rect width="14" height="14" fill="#e3cf3a"/><circle cx="3.5" cy="3.5" r="1.8" fill="#cdb92a"/><circle cx="10.5" cy="10.5" r="1.8" fill="#cdb92a"/>', 14) + ret(0, 0, W, H, 0, 'url(#tr-trocada)') + ret(0, 0, W, topo, 0, '#5b7d2c') + ret(0, topo - 5, W, 5, 0, '#45611f') + (L.deitado ? '' : ret(0, H - 20, W, 20, 0, '#5b7d2c') + ret(0, H - 20, W, 4, 0, '#45611f'))
+      + (a > 44 ? ['#d8428f', '#2aa7a6', '#5b7d2c'].map((c, i) => ret(0, s.y + s.h / 2 - 18 + i * 13, W, 9, 0, c)).join('') : '') + moldura(v, 13, 9, '#d8428f') + moldura(v, 9, 7, '#1c2413') + placa(L, 'TROCADA 94', '#f2f7dd', 'font-weight="800" letter-spacing="2"', 14); },
+
+  fitinha: (L) => { const { W, H, visor: v, topo, sobra: s } = L; let d = '';
+    if (s && s.h > 54) { const my = s.y + s.h / 2, w = Math.min(W - 48, 360), x = (W - w) / 2, bt = (px, i) => ret(px, my - 15, 38, 30, 8, '#eef2f6') + ret(px, my + 9, 38, 6, 3, '#9aa6b3') + cam([`M${px + 25} ${my - 9}l-10 7l10 7ZM${px + 15} ${my - 9}h-2.500v14h2.500Z`, `M${px + 14} ${my - 9}l12 7l-12 7Z`, `M${px + 13} ${my - 8}h12v12h-12Z`][i], '#39434f');
+      d = [0, 1, 2].map((i) => bt(Math.round(x) + i * 46, i)).join('') + ret(x + 152, my - 19, w - 152, 38, 7, '#2f6fd0') + ret(x + 152, my - 19, w - 152, 8, 4, '#5a93e6') + txt(x + 152 + (w - 152) / 2, my + 9, 16, 'digital de mão', '#fff', 'font-weight="700" text-anchor="middle" letter-spacing="-.2"'); }
+    return ret(0, 0, W, H, 0, '#c4cdd7') + ret(0, 0, W, topo, 0, '#dfe5eb') + ret(0, topo - 3, W, 3, 0, '#9aa6b3') + (L.deitado ? '' : ret(0, H - 14, W, 14, 0, '#9aa6b3')) + d
+      + moldura(v, 15, 12, '#4f5b69') + moldura(v, 5, 5, '#12161b') + placa(L, 'fitinha 2001', '#39434f', 'font-weight="800" letter-spacing="-.4"', 18); },
+
+  monoculo: (L) => { const { W, H, visor: v, topo } = L, g = 26, faixas = Array.from({ length: Math.ceil(H / g) }, (_, i) => ret(0, topo + 10 + i * g, W, 5, 0, '#cb3324')).join('');
+    return ret(0, 0, W, H, 0, '#dc3a2b') + faixas + ret(0, 0, W, topo, 0, '#a8281c') + ret(0, topo - 5, W, 5, 0, '#8f1f15') + (L.deitado ? '' : ret(0, H - 16, W, 16, 0, '#a8281c'))
+      + moldura(v, 17, 26, '#a8281c') + moldura(v, 10, 22, '#5e130c') + moldura(v, 4, 16, '#0a0302') + placa(L, 'Monóculo', '#ffe3dc', 'font-weight="700" font-style="italic" letter-spacing=".2"', 19); },
 };
 
 /* ---------------------------------------------------------------- ficha de cada uma
    formato: [em pe, deitado] (largura / altura). foto/video = lado maior em pixels. ajustes = o que aparece em "Ajustes da camera".
-   quadros = quadros por segundo (padrao 30). memoria = o filtro usa o quadro anterior. revela = como a foto aparece antes de ir para o canto (negativo, prensa, digita, imprime, recebe, monta).
+   quadros = quadros por segundo (padrao 30). memoria = o filtro usa o quadro anterior. revela = como a foto aparece antes de ir para o canto (negativo, prensa, digita, imprime, recebe, monta, gira, descola).
    pixel = tamanho exato em pixels, para os quadradinhos sairem inteiros. rotulos/exemplo = nomes dos ajustes. paletas = cores proprias.
    placa = tamanho do canvas do letreiro quando ele e de pontinhos. mira = a tela da camera procura o que se mexe e conta para o filtro.
    pele: cores dos botoes na visao da camera. */
@@ -534,6 +625,35 @@ export const CAMERAS = [
     formato: [3 / 4, 4 / 3], foto: 2048, video: 1280, mira: true, ajustes: ['palette', 'mix'], rotulos: { mix: 'Contraste' }, padrao: { mix: 0.5, palette: 0 },
     paletas: [['Vermelho', '#0d0003', '#f02a18', '#ffb59c', '#ffe2da'], ['Verde', '#000c04', '#1fc754', '#c4ffb0', '#e2ffe4'], ['Âmbar', '#0d0600', '#f08a14', '#ffe09a', '#fff3d8'], ['Azul', '#00060f', '#1f86f0', '#b4e4ff', '#e4f5ff']].map(([nome, ...cores]) => ({ nome, cores })),
     pele: { botao: '#33404d', icone: '#fff', disparo: '#e0473e', anel: '#26303a', texto: '#26303a', topo: '#33404d' } },
+  { id: 'espiral', nome: 'Espiral', epoca: 'Uma linha só', texto: 'Um risco do centro para fora. Onde a cena é escura, ele engrossa.',
+    formato: [1, 1], foto: 2048, video: 1080, revela: 'gira', ajustes: ['palette', 'grain', 'mix'], rotulos: { mix: 'Contraste', grain: 'Voltas da linha' }, padrao: { mix: 0.5, grain: 0.55, palette: 0 },
+    paletas: [['Nanquim', '#f7f5ee', '#141214'], ['Noite', '#0e0d10', '#f7f5ee'], ['Caneta', '#f7f5ee', '#1d3f9a'], ['Goiaba', '#fbe9df', '#b3271e']].map(([nome, a, b]) => ({ nome, cores: [a, b, b, a] })),
+    pele: { botao: '#231f22', icone: '#f6efe0', disparo: '#f6efe0', anel: '#e08a63', texto: '#f6efe0', topo: '#3a1a0c' } },
+  { id: 'redonda', nome: 'Instanta Redonda', epoca: 'Instantânea de janela redonda', texto: 'A foto sai num círculo, e a cor da moldura é você quem escolhe.',
+    formato: [1, 1], foto: 1440, video: 1080, ajustes: ['palette', 'mix', 'grain', 'caption'], padrao: { mix: 1, grain: 0.35, palette: 0, caption: '' },
+    paletas: [['Preta', '#17171a', '#3f3f46', 1], ['Branca', '#f7f3ea', '#d9d2c0'], ['Amarela', '#f3c14b', '#d39e25'], ['Azul', '#a9cfe0', '#7fb0c6']].map(([nome, a, b, escura]) => ({ nome, escura: !!escura, cores: [a, b, b, a] })),
+    pele: { botao: '#0e0e10', icone: '#f4ead6', disparo: '#f3c14b', anel: '#0e0e10', texto: '#f4ead6', topo: '#f4ead6' } },
+  { id: 'tintas', nome: 'Duas Tintas', epoca: 'Instantânea de duas cores', texto: 'Preto e mais uma cor, como carimbo. Escolha a tinta.',
+    formato: [1, 1], foto: 1440, video: 1080, ajustes: ['palette', 'mix', 'grain', 'caption'], rotulos: { mix: 'Contraste' }, padrao: { mix: 0.5, grain: 0.4, palette: 0, caption: '' },
+    paletas: [['Amarela', '#ffd21f'], ['Vermelha', '#ff5d73'], ['Azul', '#4fc3e8'], ['Verde', '#5fcf7c']].map(([nome, c]) => ({ nome, cores: [c, '#141216', '#141216', c] })),
+    pele: { botao: '#17171a', icone: '#ffd21f', disparo: '#ff5d73', anel: '#17171a', texto: '#17171a', topo: '#ffd21f' } },
+  { id: 'destaca', nome: 'Destacável 63', epoca: 'Filme de descolar, anos 60', texto: 'Puxe o papel e a foto aparece, com a borda manchada de química.',
+    formato: [3 / 4, 4 / 3], foto: 2048, video: 1280, revela: 'descola', ajustes: ['mix', 'grain'], padrao: { mix: 1, grain: 0.4 },
+    pele: { botao: '#1c242d', icone: '#e1e5e8', disparo: '#e1e5e8', anel: '#1c242d', texto: '#e1e5e8', topo: '#2b3743' } },
+  { id: 'miuda', nome: 'Miúda 98', epoca: 'Instantânea de bolso, anos 90', texto: 'Foto pequena, flash claro e moldura estampada para trocar.',
+    formato: [3 / 4, 4 / 3], foto: 1600, video: 1280, ajustes: ['palette', 'mix', 'grain', 'caption'], padrao: { mix: 1, grain: 0.3, palette: 0, caption: '' },
+    paletas: [['Bolinhas', 'bolinhas', '#f7c9cf', '#fff6ef', '#8a3b4a'], ['Listras', 'listras', '#bfe3d3', '#f7fbf2', '#2f6152'], ['Xadrez', 'xadrez', '#fff6d8', '#f6cf5b', '#6b4a12'], ['Lisa', 'liso', '#f8f5ee', '#e9e3d6', '#2f3550']].map(([nome, motivo, ...cores]) => ({ nome, motivo, cores: [cores[0], cores[1], cores[2]] })),
+    pele: { botao: '#3b6076', icone: '#f4fafd', disparo: '#f7a3ae', anel: '#f4fafd', texto: '#21414f', topo: '#35586d' } },
+  { id: 'trocada', nome: 'Trocada 94', epoca: 'Revelada no banho errado, anos 90', texto: 'Verde e amarelo que ninguém pediu, com contraste forte.',
+    formato: [3 / 4, 4 / 3], foto: 2560, video: 1280, ajustes: ['mix', 'grain', 'date'], padrao: { mix: 1, grain: 0.5, date: false },
+    pele: { botao: '#2f4414', icone: '#f6eeb0', disparo: '#d8428f', anel: '#1c2413', texto: '#2b3a10', topo: '#f2f7dd' } },
+  { id: 'fitinha', nome: 'Fitinha 2001', epoca: 'Filmadora digital, anos 2000', texto: 'Contorno duro, cor forte e o letreiro de bateria na tela.',
+    formato: [4 / 3, 4 / 3], foto: 1440, video: 960, ajustes: ['mix', 'grain', 'date'], rotulos: { date: 'Letreiro na imagem' }, padrao: { mix: 1, grain: 0.4, date: true },
+    pele: { botao: '#39434f', icone: '#fff', disparo: '#ff5a4d', anel: '#39434f', texto: '#2b343e', topo: '#39434f' } },
+  { id: 'monoculo', nome: 'Monóculo', epoca: 'Slide na caixinha de plástico', texto: 'A foto lá no fundo do tubo, vista contra a luz.',
+    formato: [1, 1], foto: 1800, video: 1080, ajustes: ['palette', 'mix', 'grain'], rotulos: { mix: 'Luz de fora', grain: 'Poeira' }, padrao: { mix: 0.5, grain: 0.4, palette: 0 },
+    paletas: [['Vermelho', '#2a0402', '#e8402c', '#ffb09c'], ['Azul', '#020a2a', '#2f7fe0', '#b4d8ff'], ['Verde', '#02200f', '#2fb56e', '#baf5d0'], ['Amarelo', '#241600', '#f0b020', '#fff0b8']].map(([nome, a, b, c]) => ({ nome, cores: [a, b, c, b] })),
+    pele: { botao: '#5e130c', icone: '#ffe3dc', disparo: '#fbf6ea', anel: '#5e130c', texto: '#fff1ee', topo: '#ffe3dc' } },
 ].map((c) => ({ ...c, frente: `<svg viewBox="0 0 400 320" aria-hidden="true" focusable="false">${frentes[c.id]()}</svg>`, corpo: corpos[c.id] }));
 
 export const PALETAS = [

@@ -53,7 +53,7 @@ export function criarMesa(raiz, abrir) {
     const primeira = !chave, era = lista[atual], a = atual, resto = m.x - atual, v = m.v, mudouModo = k.split('|')[1] !== chave.split('|')[1]; chave = k;
     const fs = f.map((id) => CAMERAS.findIndex((c) => c.id === id));
     lista = so ? fs : [...fs, ...PRIMEIRAS.filter((i) => !fs.includes(i))]; N = lista.length; lugar = PRIMEIRAS.map((i) => lista.indexOf(i));
-    pontos.innerHTML = lista.map((i) => `<i class="${fs.includes(i) && !so ? 'favo' : ''}"></i>`).join('');
+    pontos.style.setProperty('--n', N); pontos.innerHTML = lista.map((i) => `<i class="${fs.includes(i) && !so ? 'favo' : ''}"></i>`).join('');
     quais.hidden = !f.length; quais.classList.toggle('so', so); quais.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.q === 'fav') === so));
     try { if (so) localStorage.setItem('wm-so-favoritas', '1'); else localStorage.removeItem('wm-so-favoritas'); } catch { /* so conveniencia */ }
     if (primeira) return;

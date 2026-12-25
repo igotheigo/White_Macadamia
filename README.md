@@ -35,6 +35,14 @@ O coração ao lado do nome marca a câmera como favorita: as favoritas ficam no
 | Azulejo | Inventada: painel pintado à mão | Azulejos em quatro cores, montados peça por peça |
 | Itinerário | Inventada: letreiro de ônibus | Painel de 96 x 96 LEDs com o destino escrito |
 | Autômato | Inventada: olho de robô | A mira persegue o que se mexe; luz e movimento são medidos de verdade |
+| Espiral | Uma linha só, como nas gravuras de 1649 | Um risco do centro para fora que engrossa no escuro; dá para mudar as voltas e a tinta |
+| Instanta Redonda | Instantânea de janela redonda | Círculo em moldura de quatro cores, com legenda |
+| Duas Tintas | Instantânea de duas cores | Preto e mais uma cor, em moldura preta |
+| Destacável 63 | Instantânea de descolar, anos 60 | O dedo puxa o papel e a foto aparece, com borda de química |
+| Miúda 98 | Instantânea de bolso, anos 90 | Flash claro e moldura estampada (bolinhas, listras, xadrez ou lisa) |
+| Trocada 94 | Filme revelado no banho errado, anos 90 | Verde, amarelo e contraste forte |
+| Fitinha 2001 | Filmadora digital, anos 2000 | Contorno duro e letreiro com a bateria do aparelho |
+| Monóculo | Slide na caixinha de plástico | A foto no fundo do tubo, contra a luz; quatro cores de plástico |
 
 Todas têm controle de exposição (**EV**, de −3 a +3), temporizador, flash, zoom com os dedos e tela cheia.
 
