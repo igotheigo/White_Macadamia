@@ -1,7 +1,7 @@
 /* A visao da camera: o corpo desenhado em volta do visor, os botoes, a foto e o video. */
 import { $, Mola, Rastro, S, aviso, api, duracao, el, elastico, espera, esc, folha, guardarPrefs, ic, prefs, projeta, reduz } from './nucleo.js';
 import { CAMERAS, paletasDe, porId } from './cameras.js';
-import { Laboratorio, folheto, letreiro, papel, retrato } from './filtros.js';
+import { Laboratorio, cupom, destino, folheto, letreiro, papel, retrato } from './filtros.js';
 import { EnvioVideo, fotoNova } from './envio.js';
 
 const par = (v) => Math.max(2, Math.round(v / 2) * 2);
@@ -48,7 +48,7 @@ export class Camera {
   async abrir(id) {
     this.fechar();                               // veio direto de outra camera: encerra gravacao e revelacao dela
     this.c = porId(id); this.aberta = true; this.zoom = 1; this.escala = 1; this.novaSemente();
-    this.raiz.dataset.camera = id; this.ultT = 0; this.mEv.pular(0); this.abrirDial(false);
+    this.raiz.dataset.camera = id; this.ultT = 0; this.mira = [0.5, 0.45]; this.alvo = [0.5, 0.45]; this.tM = 0; this.antesM = null; this.med = { luz: 0.5, mexe: 0 }; this.mEv.pular(0); this.abrirDial(false);
     for (const [k, v] of Object.entries(this.c.pele)) this.raiz.style.setProperty('--' + k, v);
     this.canvas.style.imageRendering = this.c.pixel ? 'pixelated' : '';
     if (id === 'datilografa') document.fonts.load('20px Maquina').catch(() => {});
@@ -172,19 +172,42 @@ export class Camera {
   desenhar(t, forcar) {
     if (!this.lab || !this.L) return;
     if (this.c.quadros && !forcar && t - this.ultT < 1 / this.c.quadros - 0.008) return;      // brinquedo de fita: poucos quadros por segundo
-    this.hwE += (this.hw - this.hwE) * (1 - Math.exp(-Math.min(0.5, Math.max(0, t - this.ultT)) / 0.16)); this.ultT = t;
+    const dt = Math.min(0.5, Math.max(0, t - this.ultT)); this.hwE += (this.hw - this.hwE) * (1 - Math.exp(-dt / 0.16)); this.ultT = t;
     const c = this.c, v = this.L.visor, a = this.aj(), f = this.fixo ? this.fixo.w / this.fixo.h : c.formato[this.L.deitado ? 1 : 0];
     let w, h;
     if (this.fixo) ({ w, h } = this.fixo);
     else if (c.pixel) [w, h] = c.pixel.video;
     else [w, h] = this.tam(Math.min(c.video, Math.max(v.w, v.h) * Math.min(devicePixelRatio, 2.5) * this.escala), f);
     const seg = this.rec ? (performance.now() - this.rec.t0) / 1000 : 0, agora = new Date();
-    const est = { data: !!a.date, quando: agora, gravando: !!this.rec, seg }, chave = [c.id, w, h, a.date, agora.getMinutes(), this.rec ? Math.floor(seg) : ''].join();
-    if (chave !== this.chave) { this.chave = chave; if (this.sobre.width !== w || this.sobre.height !== h) { this.sobre.width = w; this.sobre.height = h; } this.temSobre = letreiro(this.sobre, c.id, est); this.sobreV++; }
+    if (c.mira) this.mirar(t, dt, f);
+    const est = this.est(a, agora, t, seg), chave = [c.id, w, h, a.date, agora.getMinutes(), this.rec ? Math.floor(seg) : '', a.caption, c.mira ? [agora.getSeconds(), a.palette, this.semente] : '', c.id === 'itinerario' && this.corre(a.caption) ? Math.floor(t * 16) : ''].join();
+    if (chave !== this.chave) { this.chave = chave; const [lw, lh] = c.placa || [w, h]; if (this.sobre.width !== lw || this.sobre.height !== lh) { this.sobre.width = lw; this.sobre.height = lh; } this.temSobre = letreiro(this.sobre, c.id, est); this.sobreV++; }
     try {
-      this.lab.revelar(this.video, this.video.videoWidth, this.video.videoHeight, { camera: c.id, w, h, espelho: this.lado === 'user', zoom: this.zoom, t, semente: this.semente, ...a, sobre: this.temSobre ? this.sobre : null, sobreV: this.sobreV, memoria: !!c.memoria, ev: this.ev - this.hwE });
+      this.lab.revelar(this.video, this.video.videoWidth, this.video.videoHeight, { camera: c.id, w, h, espelho: this.lado === 'user', zoom: this.zoom, t, semente: this.semente, ...a, sobre: this.temSobre ? this.sobre : null, sobreV: this.sobreV, memoria: !!c.memoria, ev: this.ev - this.hwE, mira: this.mira });
     } catch (e) { cancelAnimationFrame(this.raf); this.recado(e.message, false); }
     if (this.rec) this.q('.rec span').textContent = duracao(Math.floor(seg));
+  }
+
+  est(a, quando, t, seg = 0) { return { data: !!a.date, quando, gravando: !!this.rec, seg, texto: a.caption, t, sorte: this.semente, ...this.med, cor: this.c.mira ? paletasDe(this.c.id)[a.palette || 0].cores[3] : '' }; }
+  corre(s) { if (this.corS !== s) { this.corS = s; this.corV = destino(s).corre; } return this.corV; }
+
+  /* Automato: olha a cena em 32 x 24, mede luz e movimento de verdade e aponta para o que se mexe; parado, para o que tem mais contraste */
+  medir(fonte, sw, sh, f, zoom, espelho, antes) {
+    const W = 32, H = 24, c = (this.olho ||= Object.assign(document.createElement('canvas'), { width: W, height: H })), x = c.getContext('2d', { willReadFrequently: true }), cw = Math.min(sw, sh * f) / zoom, ch = cw / f;
+    x.setTransform(espelho ? -1 : 1, 0, 0, 1, espelho ? W : 0, 0); x.drawImage(fonte, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, W, H);
+    const p = x.getImageData(0, 0, W, H).data, l = new Float32Array(W * H); let luz = 0, mexe = 0; for (let i = 0; i < l.length; i++) { l[i] = (p[i * 4] * 0.3 + p[i * 4 + 1] * 0.59 + p[i * 4 + 2] * 0.11) / 255; luz += l[i]; if (antes && Math.abs(l[i] - antes[i]) > 0.07) mexe++; }
+    luz /= l.length; mexe /= l.length; const vale = (i, j) => { const k = j * W + i; return antes && mexe > 0.015 ? Math.max(0, Math.abs(l[k] - antes[k]) - 0.05) : Math.abs(l[k] - l[k + 1]) + Math.abs(l[k] - l[k + W]); };
+    let m = -1, bx = 0.5, by = 0.45; for (let j = 0; j <= H - 7; j += 2) for (let i = 0; i <= W - 9; i += 2) { let s = 0, sx = 0, sy = 0; for (let b = 0; b < 6; b++) for (let a = 0; a < 8; a++) { const v = vale(i + a, j + b); s += v; sx += v * (i + a + 0.5); sy += v * (j + b + 0.5); }
+      const q = s * (1 - 0.5 * Math.hypot((i + 4) / W - 0.5, (j + 3) / H - 0.45)); if (s > 0 && q > m) { m = q; bx = sx / s / W; by = sy / s / H; } }
+    const mx = 0.2 / Math.max(1, f) + 0.02, my = 0.2 * Math.min(1, f) + 0.07;          // a mira inteira fica dentro da imagem e longe das letras
+    return { l, luz, mexe: Math.min(1, mexe * 1.6), x: Math.max(mx, Math.min(1 - mx, bx)), y: Math.max(my, Math.min(1 - my - 0.08, by)) };
+  }
+  mirar(t, dt, f) {
+    if (t - this.tM > 0.24 && this.video.videoWidth) {
+      const m = this.medir(this.video, this.video.videoWidth, this.video.videoHeight, f, Math.max(1, this.zoom), this.lado === 'user', this.antesM); this.antesM = m.l; this.tM = t; this.med = { luz: m.luz, mexe: m.mexe };
+      if (m.mexe > 0.02 || t - (this.tA || 0) > 3) { this.alvo = [m.x, m.y]; this.tA = t; }
+    }
+    const k = 1 - Math.exp(-dt / 0.2); this.mira = this.mira.map((v, i) => v + (this.alvo[i] - v) * k);
   }
 
   /* pinca no visor (ou roda do mouse) = zoom */
@@ -281,19 +304,22 @@ export class Camera {
     const util = (sw / sh > f ? sh * Math.max(f, 1) : (sw / f) * Math.max(f, 1)) / zoom;       // lado maior que a imagem realmente tem
     let [w, h] = c.pixel ? c.pixel.foto : this.tam(Math.min(c.foto, Math.max(1200, util * 1.2)), f);
     this.lab2 ||= new Laboratorio(document.createElement('canvas'));
-    const s = document.createElement('canvas'); s.width = w; s.height = h;
-    const tem = letreiro(s, c.id, { data: !!a.date, quando: new Date(t) });
+    const s = document.createElement('canvas'), quando = new Date(t), vivo = !formato; [s.width, s.height] = c.placa || [w, h];
+    let mira = this.mira; if (c.mira && !vivo) { const m = this.medir(fonte, sw, sh, f, zoom, espelho); mira = [m.x, m.y]; this.med = { luz: m.luz, mexe: 0 }; }
+    const tem = letreiro(s, c.id, this.est(a, quando, this.ultT));
     this.v2 = (this.v2 || 0) + 1;
     if (c.id === 'datilografa') await document.fonts.load('20px Maquina').catch(() => {});
-    const ok = this.lab2.revelar(fonte, sw, sh, { camera: c.id, w, h, espelho, zoom, t: Math.random() * 500, semente: this.semente, ...a, ev, sobre: tem ? s : null, sobreV: this.v2, memoria: c.memoria && zoom === this.zoom && !formato ? this.canvas : null });
+    const ok = this.lab2.revelar(fonte, sw, sh, { camera: c.id, w, h, espelho, zoom, mira, t: c.mira || c.placa ? this.ultT : Math.random() * 500, semente: this.semente, ...a, ev, sobre: tem ? s : null, sobreV: this.v2, memoria: c.memoria && zoom === this.zoom && !formato ? this.canvas : null });
     if (!ok) throw new Error('Tente de novo.');
     let sai = this.lab2.canvas;
     if (c.id === 'cordel') { const tt = (a.caption || '').trim(); await document.fonts.load('40px Madeira', tt || 'A').catch(() => {}); sai = folheto(sai, tt, (paletasDe('cordel')[a.palette || 0]).cores); }
     if (c.id === 'instanta' || c.id === 'lambe') { await document.fonts.load('600 40px Caveat', a.caption || 'a').catch(() => {}); sai = (c.id === 'lambe' ? retrato : papel)(sai, (a.caption || '').trim()); }
+    if (c.id === 'cupom') sai = cupom(sai, a.caption, quando);
     const blob = await new Promise((r) => sai.toBlob(r, 'image/jpeg', 0.92));
     if (!blob) throw new Error('O aparelho ficou sem memória.');
     this.novaSemente();
     if (c.id === 'disquete') this.disquete();
+    if (c.id === 'radio') this.chiado(sai);
     if (c.revela) this.mostrar(blob, c.revela).then(() => { if (this.aberta) this.voar(blob); }); else this.voar(blob);
     await fotoNova(blob, c.id, t);
   }
@@ -305,19 +331,25 @@ export class Camera {
     } catch { aviso('Não consegui abrir essa foto.'); }
   }
 
-  /* como a foto nasce antes de ir para o canto: negativo e retrato (lambe-lambe), prensa (cordel), linha por linha (datilografa).
+  /* como a foto nasce antes de ir para o canto: negativo e retrato (lambe-lambe), prensa (cordel), linha por linha (datilografa),
+     papel saindo da impressora (cupom), linha por linha com chiado (radioamadora), peca por peca (azulejo).
      A foto ja esta sendo enviada; toque para pular */
   mostrar(blob, tipo) {
     this.pular?.();
-    const u = URL.createObjectURL(blob), e = el(`<div class="banho ${tipo}"><img src="${u}" alt="">${tipo === 'negativo' ? '<span>Negativo</span>' : ''}</div>`), i = $('img', e), r = $('span', e);
+    const u = URL.createObjectURL(blob), calmo = reduz(), [col, lin] = this.L.deitado ? [8, 6] : [6, 8], e = el(`<div class="banho ${tipo}"><img src="${u}" alt="">${tipo === 'negativo' ? '<span>Negativo</span>' : tipo === 'recebe' ? '<b class="varre"></b>' : tipo === 'monta' ? `<div class="pecas" style="grid-template:repeat(${lin},1fr)/repeat(${col},1fr)">${'<i></i>'.repeat(col * lin)}</div>` : ''}</div>`), i = $('img', e), r = $('span', e);
     this.q('.visor').append(e);
     return new Promise((ok) => {
-      const dur = reduz() ? 1400 : { negativo: 3000, prensa: 2000, digita: 2600 }[tipo];
-      const a = i.animate(tipo === 'digita' ? [{ clipPath: 'inset(0 0 100% 0)', easing: 'steps(20)' }, { clipPath: 'inset(0 0 0% 0)', offset: 0.7 }, { clipPath: 'inset(0 0 0% 0)' }]
+      const dur = calmo ? 1400 : { negativo: 3000, prensa: 2000, digita: 2600, imprime: 2700, recebe: 5000, monta: 2300 }[tipo], some = [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1 }];
+      const fim100 = 'inset(0 0 100% 0)', tudo = 'inset(0 0 0% 0)';
+      if (tipo === 'recebe' && !calmo) $('.varre', e).animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: `translateY(${this.L.visor.h}px)`, opacity: 1, offset: 0.86 }, { transform: `translateY(${this.L.visor.h}px)`, opacity: 0, offset: 0.87 }, { opacity: 0 }], { duration: dur, fill: 'both' });
+      if (tipo === 'monta') e.querySelectorAll('.pecas i').forEach((q, k) => q.animate(calmo ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.86)' }], { duration: calmo ? 300 : 150, delay: calmo ? 0 : 120 + ((k * 29) % (col * lin)) * (1450 / (col * lin)), fill: 'both', easing: 'ease-out' }));
+      const a = i.animate(tipo === 'monta' ? [{ opacity: 1 }, { opacity: 1 }] : calmo && tipo in { imprime: 1, recebe: 1 } ? some
+        : tipo === 'recebe' ? [{ clipPath: fim100, easing: 'steps(64)' }, { clipPath: tudo, offset: 0.86 }, { clipPath: tudo }]
+        : tipo === 'imprime' ? [{ transform: 'translateY(108%)', easing: 'steps(24)' }, { transform: 'translateY(0)', offset: 0.62 }, { transform: 'translateY(0)' }] : tipo === 'digita' ? [{ clipPath: 'inset(0 0 100% 0)', easing: 'steps(20)' }, { clipPath: 'inset(0 0 0% 0)', offset: 0.7 }, { clipPath: 'inset(0 0 0% 0)' }]
         : tipo === 'prensa' ? [{ opacity: 0, transform: reduz() ? 'none' : 'scale(1.16)', easing: 'cubic-bezier(.5,0,.9,.4)' }, { opacity: 1, transform: reduz() ? 'none' : 'scale(.985)', offset: 0.14 }, { opacity: 1, transform: 'none', offset: 0.24 }, { opacity: 1, transform: 'none' }] : [{ filter: 'invert(1) sepia(.35) brightness(.35)', offset: 0 }, { filter: 'invert(1) sepia(.35) brightness(.95)', offset: 0.18 }, { filter: 'invert(1) sepia(.35) brightness(.95)', offset: 0.5 },
         { filter: 'invert(0) sepia(0) brightness(.55)', offset: 0.505 }, { filter: 'invert(0) sepia(0) brightness(1)', offset: 0.8 }, { filter: 'none', offset: 1 }], { duration: dur, fill: 'both' });
       const troca = r ? setTimeout(() => { r.textContent = 'Retrato'; }, dur * 0.5) : 0;
-      const fim = () => { if (this.pular !== fim) return; this.pular = null; clearTimeout(troca); a.cancel(); e.remove(); URL.revokeObjectURL(u); ok(); };
+      const fim = () => { if (this.pular !== fim) return; this.pular = null; this.calar?.(); clearTimeout(troca); a.cancel(); e.remove(); URL.revokeObjectURL(u); ok(); };
       this.pular = fim; a.onfinish = fim; e.addEventListener('pointerdown', (q) => { q.stopPropagation(); fim(); });
     });
   }
@@ -326,6 +358,18 @@ export class Camera {
     clearTimeout(this.led); this.raiz.classList.add('salvando'); this.led = setTimeout(() => this.raiz.classList.remove('salvando'), 1700);
     this.som((A, t) => { for (let i = 0; i < 13; i++) { const d = 0.15 + i * 0.105 + (i % 4 === 3 ? 0.05 : 0), o = A.createOscillator(), g = A.createGain(); o.type = 'square'; o.frequency.setValueAtTime(i % 4 === 3 ? 92 : 138, t + d); o.frequency.exponentialRampToValueAtTime(60, t + d + 0.05);
       g.gain.setValueAtTime(0.035, t + d); g.gain.exponentialRampToValueAtTime(0.0004, t + d + 0.055); o.connect(g).connect(A.destination); o.start(t + d); o.stop(t + d + 0.06); } });
+  }
+
+  /* Radioamadora: o som e a propria foto. Cada linha tem um apito de sincronia (1200 Hz) e depois a luz vira tom: 1500 Hz no preto, 2300 Hz no branco */
+  chiado(foto) {
+    if (reduz()) return;
+    this.som((A, t) => {
+      const W = 48, H = 56, R = 22050, dur = 4.3, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(foto, 0, 0, W, H); const p = x.getImageData(0, 0, W, H).data;
+      const n = Math.floor(R * dur), b = A.createBuffer(1, n, R), s = b.getChannelData(0), l = n / H; let fase = 0;
+      for (let i = 0; i < n; i++) { const y = Math.min(H - 1, Math.floor(i / l)), q = (i - y * l) / l, k = (y * W + Math.min(W - 1, Math.floor(((q - 0.1) / 0.9) * W))) * 4; fase += (2 * Math.PI * (q < 0.1 ? 1200 : 1500 + 800 * (p[k] * 0.3 + p[k + 1] * 0.59 + p[k + 2] * 0.11) / 255)) / R; s[i] = Math.sin(fase) * Math.min(1, i / 400, (n - i) / 400); }
+      const o = A.createBufferSource(), g = A.createGain(); o.buffer = b; g.gain.value = 0.045; o.connect(g).connect(A.destination); o.start(t + 0.05);
+      this.calar = () => { this.calar = null; try { o.stop(); } catch { /* ja tinha acabado */ } };
+    });
   }
 
   /* a foto sai do visor e vai para o canto, para onde ela realmente foi guardada */
@@ -353,8 +397,17 @@ export class Camera {
       const nota = (f, d, dur, vol, tipo = 'sine') => { const o = A.createOscillator(), g = A.createGain(); o.type = tipo; o.frequency.value = f; g.gain.setValueAtTime(vol, t + d); g.gain.exponentialRampToValueAtTime(0.0004, t + d + dur); o.connect(g).connect(A.destination); o.start(t + d); o.stop(t + d + dur + 0.01); };
       if (this.c.id === 'cartucho') { [[523, 0], [659, 0.06], [784, 0.12], [1047, 0.18]].forEach(([f, d]) => nota(f, d, 0.07, 0.035, 'square')); return; }
       if (this.c.id === 'astigmatica') { [[2093, 0], [2637, 0.07], [3136, 0.14], [4186, 0.23]].forEach(([f, d]) => nota(f, d, 0.5, 0.028)); return; }
+      if (this.c.id === 'lata') { nota(165, 0, 0.12, 0.2, 'triangle'); [[1240, 0.05], [2870, 0.03], [4130, 0.016]].forEach(([f, v]) => nota(f, 0.01, 0.55, v)); return; }
+      if (this.c.id === 'flip') { [[1568, 0], [2093, 0.08], [1568, 0.16], [2637, 0.24]].forEach(([f, d]) => nota(f, d, 0.1, 0.05, 'triangle')); return; }
+      if (this.c.id === 'itinerario') { nota(1175, 0, 0.8, 0.07); nota(2349, 0, 0.45, 0.03); nota(3240, 0, 0.2, 0.02); return; }
+      if (this.c.id === 'automato') { const o = A.createOscillator(), g = A.createGain(); o.type = 'square'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(1500, t + 0.09); o.frequency.exponentialRampToValueAtTime(640, t + 0.2); g.gain.setValueAtTime(0.03, t); g.gain.exponentialRampToValueAtTime(0.0004, t + 0.24); o.connect(g).connect(A.destination); o.start(t); o.stop(t + 0.25); return; }
+      if (this.c.id === 'radio') { nota(1900, 0, 0.12, 0.04); nota(1200, 0.12, 0.05, 0.04); return; }
       if (this.c.id === 'cordel') { nota(74, 0, 0.22, 0.4); nota(150, 0.005, 0.08, 0.16, 'triangle'); return; }
       const tique = (d, vol, tom) => { const n = Math.floor(A.sampleRate * 0.03), b = A.createBuffer(1, n, A.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.exp((-i / n) * 8); const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = tom; f.Q.value = 1.1; g.gain.value = vol; s.connect(f).connect(g).connect(A.destination); s.start(t + d); };
+      if (this.c.id === 'cupom') { for (let i = 0; i < 24; i++) { tique(i * 0.07, 0.16, 2100 + (i % 3) * 260); nota(196, i * 0.07, 0.045, 0.016, 'square'); } tique(1.78, 0.6, 1300); return; }
+      if (this.c.id === 'mateira') { tique(0, 0.12, 900); tique(0.22, 0.09, 700); return; }      // discreta, para nao espantar o bicho
+      if (this.c.id === 'telona') { tique(0, 0.75, 1900); tique(0.011, 0.6, 900); nota(150, 0, 0.07, 0.22, 'triangle'); return; }
+      if (this.c.id === 'azulejo') { for (let i = 0; i < 18; i++) { tique(0.12 + i * 0.08, 0.13, 3300 + (i * 613) % 900); nota(2300 + (i * 379) % 1100, 0.12 + i * 0.08, 0.07, 0.012); } return; }
       if (this.c.id === 'datilografa') { for (let i = 0; i < 20; i++) tique(i * 0.09 + (i % 3) * 0.012, 0.28 + (i % 4) * 0.05, 1500 + (i * 377) % 900); nota(2350, 1.86, 0.7, 0.05); return; }
       if (digital) { for (const [f, d] of this.c.id === 'pixelito' ? [[988, 0], [1319, 0.07]] : [[2100, 0], [2100, 0.09]]) { const o = A.createOscillator(), g = A.createGain(); o.type = this.c.id === 'pixelito' ? 'square' : 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.05, t + d); g.gain.exponentialRampToValueAtTime(0.0005, t + d + 0.06); o.connect(g).connect(A.destination); o.start(t + d); o.stop(t + d + 0.07); } return; }
       for (const [d, vol, tom] of [[0, 0.5, 2600 - k * 220], [0.055 + k * 0.006, 0.34, 1500 - k * 90]]) {
@@ -411,7 +464,7 @@ export class Camera {
     for (const k of c.ajustes) {
       if (k === 'mix') corpo.append(regua(k, 'Intensidade'));
       if (k === 'angle') corpo.append(regua(k, 'Ângulo'));
-      if (k === 'grain') corpo.append(regua(k, { fitacam: 'Chiado', ciberlux: 'Ruído', disquete: 'Ruído', cassete: 'Chiado', estudio: 'Chiado', fecula: 'Pontinhos' }[c.id] || 'Granulado'));
+      if (k === 'grain') corpo.append(regua(k, { fitacam: 'Chiado', ciberlux: 'Ruído', disquete: 'Ruído', cassete: 'Chiado', estudio: 'Chiado', fecula: 'Pontinhos', flip: 'Ruído', mateira: 'Ruído', radio: 'Chiado' }[c.id] || 'Granulado'));
       if (k === 'date') { const l = el(`<label class="chave"><span>Data na foto</span><input type="checkbox" role="switch" ${a.date ? 'checked' : ''}></label>`); $('input', l).onchange = (e) => muda('date', e.target.checked); corpo.append(l); }
       if (k === 'caption') { const l = el(`<label class="campo"><span>${c.rotulos?.caption || 'Legenda escrita no papel'}</span><input maxlength="40" autocomplete="off" placeholder="Ex.: ${c.exemplo || 'domingo no parque'}" value="${esc(a.caption || '')}"></label>`); $('input', l).oninput = (e) => muda('caption', e.target.value); corpo.append(l); }
       if (k === 'palette') { const l = el(`<div class="paletas" role="radiogroup" aria-label="Cores">${paletasDe(c.id).map((p, i) => `<button type="button" role="radio" aria-checked="${i === (a.palette || 0)}" data-i="${i}"><i>${p.cores.map((x) => `<b style="background:${x}"></b>`).join('')}</i>${p.nome}</button>`).join('')}</div>`);

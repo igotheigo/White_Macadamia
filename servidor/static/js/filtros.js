@@ -1,6 +1,7 @@
 /* Filtros: um programa WebGL por camera, no aparelho. O mesmo codigo desenha o visor, a foto grande e o video,
    entao o que se ve e o que sai. Medidas de grao, linha e borrao sao fracoes da imagem, nunca pixels da tela. */
 import { DEZESSEIS, paletasDe } from './cameras.js';
+import { escrevePontos, pontos } from './pontos.js';
 
 const VERT = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
 const BASE = `precision highp float;varying vec2 v;
@@ -13,6 +14,7 @@ float ru(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),
 float luz(vec3 c){return dot(c,vec3(.299,.587,.114));}
 vec3 bor(vec2 p,float r){vec2 q=vec2(r/asp(),r);return (am(p+q*vec2(1,0))+am(p-q*vec2(1,0))+am(p+q*vec2(0,1))+am(p-q*vec2(0,1))
  +am(p+q*vec2(.7,.7))+am(p-q*vec2(.7,.7))+am(p+q*vec2(.7,-.7))+am(p-q*vec2(.7,-.7)))*.125;}
+vec3 mol(vec2 p,float r){return am(p)*.25+bor(p,r)*.75;}
 float vin(vec2 p,float a,float b){vec2 d=(p-.5)*vec2(min(asp(),1.4),min(1./asp(),1.4));return 1.-smoothstep(a,b,length(d));}
 vec3 curva(vec3 c,float k){return mix(c,c*c*(3.-2.*c),k);}
 float grao(vec2 p,float n,float quadro){vec2 q=p*vec2(asp(),1.)*n+quadro*vec2(37.1,17.7);return (ru(q)+ru(q*2.1+9.)-1.);}
@@ -132,14 +134,63 @@ const REV = {
     float t=texture2D(uExtra,(vec2(mod(k,8.),floor(k/8.))+clamp(f,.02,.98))/vec2(8.,4.)).r*den;vec2 q=p*vec2(asp(),1.);
     float fo=mix(.62,1.,uMix)*(1.-uGrao*(.55*h(i+13.)+.3*ru(q*180.)));float ve=step(c.g*1.75,c.r)*step(c.b*1.5,c.r)*step(.26,c.r);
     vec3 pa=vec3(.957,.925,.855)*(.985+.025*ru(q*240.));return mix(pa,mix(vec3(.085,.075,.095),vec3(.7,.13,.1),ve),clamp(t*fo*1.15,0.,1.));}`,
+  /* pontilhado termico: cada ponto da cabeca de impressao acende ou nao. O sorteio e fixo (ruido de gradiente intercalado) */
+  cupom: `vec3 rev(vec2 p){vec2 g=vec2(288.),i=floor(p*g),c=(i+.5)/g,u=.25/g;float l=luz(am(c+u)+am(c-u)+am(c+u*vec2(1,-1))+am(c-u*vec2(1,-1)))*.25;l+=(l-luz(bor(c,.016)))*1.1;
+    l=(l-.5)*mix(.75,1.6,uMix)+.57;float d=fract(52.9829189*fract(dot(i,vec2(.06711056,.00583715))));float k=step(l,d*.94+.03);
+    float ve=step(1.-.022*uGrao,h(vec2(i.x,uSem*90.)));k*=1.-ve;k*=1.-uGrao*.55*smoothstep(.45,.8,ru(vec2(p.x*5.+uSem*9.,p.y*2.5)))*step(.35,h(i+7.));k*=1.-uGrao*.5*step(.93,h(vec2(i.y,uSem*70.)));
+    return mix(uPal[0],uPal[1],k*(.86+.14*sin(i.y*.5)));}`,
+  /* furo de agulha: sem lente (tudo mole), papel curvado dentro da lata e exposicao longa (soma com o quadro anterior) */
+  lata: `vec3 rev(vec2 p){vec2 d=(p-.5)*2.,z=vec2(d.x*(1.-.1*d.y*d.y),d.y*(1.+.32*d.x*d.x)*.94)*.5+.5;float r=length(d),b=.0045+.006*r*r;vec3 c=am(z)*.12+bor(z,b*.6)*.4+bor(z,b*1.3)*.48;
+    float l=dot(c,vec3(.12,.4,.48));l=pow(clamp(l,0.,1.),.86);l=mix(l,l*l*(3.-2.*l),.75);l*=smoothstep(1.36,.45,length(d*vec2(.92,1.)));l=l*.93+.03;
+    l+=(ru(p*430.)+ru(p*900.)-1.)*.16*uGrao;l+=smoothstep(.996,1.,ru(vec2(p.x*260.+uSem*50.,p.y*3.)))*.35*uGrao;
+    float bo=step(.985,max(abs(d.x+.012*ru(p*9.+uSem*5.)),abs(d.y+.012*ru(p.yx*9.))));l=mix(l,.03,bo);vec3 s=vec3(l,l*.985,l*.95);
+    if(uTemMem>.5){vec3 m=texture2D(uMem,vec2(p.x,uTemMem>1.5?p.y:1.-p.y)).rgb;s=mix(m,clamp(s,0.,1.),exp2(-1.-3.6*uMix));s+=(h(floor(p*uRes)+floor(fract(uT)*977.))-.5)/255.;}return s;}`,
+  flip: `vec3 rev(vec2 p){vec2 g=vec2(asp(),1.)*(asp()<1.?320.:240.),i=floor(p*g),q=(i+.5)/g;float e=1./g.y;vec3 c=am(q)*.6+bor(q,e*1.1)*.4;float l=luz(c),m=luz(bor(q,e*2.2));l+=(l-m)*1.5;
+    vec2 o=floor(i/8.);vec3 k=(bor((o*8.+4.)/g,e*3.6)+bor((o*8.+vec2(7.,4.))/g,e*4.6))*.5,cr=k-luz(k);l=clamp((l-.5)*1.2+.55,0.,1.);l=floor(l*30.+(h(o*7.3)-.5)*.9+.5)/30.;
+    c=l+cr*.9;c=c*.93+.045;c+=vec3(.035,-.012,.06)*(1.-l)+vec3(.02,.015,-.02)*l;c+=smoothstep(.8,1.,m)*.14;return c*mix(.8,1.,vin(p,.35,.85));}
+   vec3 gr(vec2 p){vec2 g=vec2(asp(),1.)*(asp()<1.?320.:240.);float q=floor(uT*15.);vec2 i=floor(p*g);return (vec3(h(i+q),h(i+q+7.),h(i+q+13.))*.6+h(i+q+3.)*.4-.5)*.24*(1.15-luz(am(p)));}`,
+  /* imagem mandada por som: 256 linhas, cor desencontrada, linhas que escorregam e faixas de chiado */
+  radio: `vec3 rev(vec2 p){vec2 g=vec2(320.,256.);float q=floor(uT*7.),y=floor(p.y*g.y),li=h(vec2(y,q)),de=(li-.5)*.005*uGrao+step(1.-.05*uGrao,li)*(h(vec2(y,q+8.))-.5)*.06+(p.y-.5)*.016;
+    vec2 i=vec2((floor(p.x*g.x)+.5)/g.x+de,(y+.5)/g.y);vec3 c=vec3(am(i+vec2(.004,0.)).r,am(i).g,am(i-vec2(.005,0.)).b);c+=(am(i)-bor(i,.007))*.5;float l=luz(c);c=(mix(vec3(l),c,1.25)-.5)*1.1+.5;
+    float x=floor(p.x*160.),fa=smoothstep(.035,0.,abs(p.y-fract(uT*.11+uSem)))*step(.25,uGrao);vec3 z=vec3(h(vec2(x,y+q)),h(vec2(x+7.,y+q)),h(vec2(x,y+q+7.)))-.5;
+    c+=z*uGrao*(.2+1.1*step(.95,h(vec2(y,q+21.)))+1.*fa);float v0=abs(p.y-fract(uT*.07+uSem*3.));c=mix(c,vec3(.05,.0,.12)+vec3(.12,.9,.3)*l,1.3*uGrao*smoothstep(.013,0.,v0));return c*(.91+.09*step(.25,fract(p.y*g.y)));}`,
+  duas: `vec3 rev(vec2 p){float q=floor(uT*20.);vec2 j=(vec2(h(vec2(q,1.)),h(vec2(q,2.)))-.5)*.0016;vec3 a=mol(p+j+vec2(.0022,.0008),.0018),b=mol(p+j-vec2(.0018,.0006),.0018);float r=a.r*.9+a.g*.1,g=b.g*.72+b.b*.28;
+    r=pow(r,.92);r=mix(r,r*r*(3.-2.*r),.6);g=mix(g,g*g*(3.-2.*g),.6);float dif=(r-g)*1.45,m=(r+g)*.5;r=m+dif*.5;g=m-dif*.5;vec3 c=r*vec3(.97,.35,.25)+g*vec3(.03,.61,.6);c=c*.93+vec3(.05,.035,.03);
+    c+=smoothstep(.65,1.,luz(bor(p,.014)))*vec3(.06,.045,.02);c*=(.965+.05*h(vec2(q,4.)))*mix(.62,1.,vin(p,.3,.86));float rx=.15+.7*h(vec2(floor(uT*.8),8.));c+=smoothstep(.0012,0.,abs(p.x-rx-(ru(vec2(p.y*3.,q))-.5)*.003))*.16*step(.55,h(vec2(floor(uT*3.),9.)));return c;}
+   vec3 gr(vec2 p){return vec3(grao(p,430.,floor(uT*20.)))*.2;}`,
+  mateira: `vec3 rev(vec2 p){float l=dot(mol(p,.0022),vec3(.52,.36,.12)),m=luz(bor(p,.012));l+=(l-m)*.8;float R=length((p-vec2(.5,.48))*vec2(1.,1.12));l=l*mix(.16,1.55,smoothstep(.76,.12,R));l=clamp(l/(1.+.28*l)*1.02,0.,1.);return vec3(l*.95,l,l*.965)+vec3(0.,.008,.004);}
+   vec3 gr(vec2 p){float q=floor(uT*15.);vec2 i=floor(p*vec2(asp(),1.)*430.);return vec3((h(i+q)-.5)*.24*(1.1-luz(am(p))));}`,
+  /* lente anamorfica: o risco vem do mesmo motor da Astigmatica, num eixo so e em azul */
+  telona: `vec3 rev(vec2 p){vec3 c=mol(p,.0012);float l=luz(c);c=mix(vec3(l),c,1.12);c=curva(clamp(c,0.,1.),.35);c+=mix(vec3(-.012,.016,.04),vec3(.035,.01,-.028),smoothstep(.05,.65,l));
+    vec3 s=texture2D(uExtra,vec2(p.x,1.-p.y)).rgb;s=1.-exp(-s*1.5);s*=.55+.45*s;float dia=luz(bor(vec2(.5),.38)+bor(vec2(.5),.2))*.5,f=luz(s);s*=mix(1.,.25,smoothstep(.26,.52,dia));f*=mix(1.,.25,smoothstep(.26,.52,dia));c+=(s*.35+f*vec3(.1,.42,1.))*(1.-.5*clamp(c,0.,1.));vec3 b=bor(p,.03);c+=b*smoothstep(.55,1.,luz(b))*vec3(.1,.13,.2);return c*mix(.66,1.,smoothstep(.62,.28,abs(p.x-.5)));}
+   vec3 gr(vec2 p){return vec3(grao(p,430.,floor(uT*24.)))*.17*(1.05-luz(am(p)));}`,
+  /* sempre 6 pecas no lado menor. Cada peca sai um pouco torta e fora do lugar, como pintada antes de assentar */
+  azulejo: `vec3 rev(vec2 p){vec2 q=p*vec2(asp(),1.),n=vec2(asp(),1.)*(asp()<1.?6./asp():6.),g=p*n,i=floor(g),f=fract(g);float a=(h(i+4.)-.5)*.022;vec2 fc=f-.5;fc=mat2(cos(a),-sin(a),sin(a),cos(a))*fc;
+    vec2 z=(i+.5+fc+(vec2(h(i),h(i+9.))-.5)*.05)/n;z+=(vec2(ru(q*60.),ru(q*60.+7.))-.5)*.005;float l=luz(mol(z,.004)),m=luz(bor(z,.028));l=clamp(l+(l-m)*1.5+(.5-uMix)*.4,0.,1.);
+    float d=1.-l,ag=ru(q*vec2(34.,80.))*.5+ru(q*17.)*.5,t=smoothstep(.2,.42,d+(ag-.5)*.16)*.34+smoothstep(.46,.6,d+(ag-.5)*.14)*.3+smoothstep(.68,.82,d+(ag-.5)*.12)*.36;t*=.86+.26*ag;
+    vec3 c=mix(uPal[0]*(.975+.05*h(i+2.)),uPal[1],smoothstep(0.,.45,t));c=mix(c,uPal[2],smoothstep(.35,1.,t));vec2 e=min(f,1.-f);float b=min(e.x,e.y);c*=.86+.14*smoothstep(.012,.05,b);
+    c+=.13*(smoothstep(.06,.02,f.x)*smoothstep(0.,.03,f.x)+smoothstep(.06,.02,f.y)*smoothstep(0.,.03,f.y))+.07*smoothstep(.35,0.,length(f-vec2(.26+.1*h(i),.22)));
+    float cr=abs(ru(q*46.+3.)-.5);c=mix(c,vec3(.62,.62,.6),.16*smoothstep(.012,0.,cr));return mix(uPal[3]*(.9+.2*ru(q*240.)),c,smoothstep(.01,.017,b+.003*(ru(q*50.)-.5)));}`,
+  /* painel de 96 x 96 LEDs. O texto vem do letreiro, um ponto por LED */
+  itinerario: `vec3 rev(vec2 p){vec2 g=vec2(96.),i=floor(p*g),f=fract(p*g)-.5,c=(i+.5)/g,u=.26/g;float tx=step(.5,uTemSobre)*step(78.,i.y),l;
+    if(tx>.5)l=step(.5,sob(c).a);else{l=luz(am(c+u)+am(c-u)+am(c+u*vec2(1,-1))+am(c-u*vec2(1,-1)))*.25;l+=(l-luz(bor(c,.03)))*.8;l=clamp((l-.5)*mix(.85,1.9,uMix)+.47,0.,1.);l=min(1.,floor(l*5.+mix(.3,.7,mod(i.x+i.y,2.)))/5.);l*=1.-step(.5,uTemSobre)*step(77.,i.y);}
+    float r=length(f),b=smoothstep(.45,.36,r+.05*(1.-l));vec3 on=mix(uPal[1],uPal[2],l);on=mix(on,uPal[3],smoothstep(.7,1.,l)*smoothstep(.3,.05,r));return mix(uPal[0],on,b)+uPal[2]*l*.13*smoothstep(.75,.3,r);}`,
+  automato: `uniform vec2 uMira;
+   vec3 rev(vec2 p){float n=300.;vec2 g=vec2(asp(),1.)*n,i=(floor(p*g)+.5)/g;float l=luz(am(i)*.6+bor(i,.004)*.4),m=luz(bor(i,.016));l+=(l-m)*.9;l=clamp((l-.5)*mix(.9,1.8,uMix)+.46,0.,1.);l=floor(l*9.+.5)/9.;
+    vec3 c=mix(uPal[0],uPal[1],smoothstep(0.,.78,l));c=mix(c,uPal[2],smoothstep(.72,1.,l));c*=.78+.22*step(.35,fract(p.y*150.));c*=mix(.4,.84,vin(p,.3,.8));c+=uPal[1]*.1*smoothstep(.06,0.,abs(p.y-fract(uT*.22)));
+    vec2 q=(p-uMira)*vec2(asp(),1.)/min(asp(),1.),a=abs(q),d=abs(a-.19);float w=.0042,k=step(d.x,w)*step(a.y,.19+w)*step(.125,a.y)+step(d.y,w)*step(a.x,.19+w)*step(.125,a.x);
+    float r=length(q);k+=step(abs(r-.062),w*.8)+step(min(a.x,a.y),w*.7)*step(.042,r)*step(r,.088);float so=smoothstep(.02,.0,abs(r-.062));return mix(c*(1.-.45*so),uPal[3],clamp(k,0.,1.)*.95);}`,
 };
 const FIM_PIX = 'void main(){vec4 s=sob(v);gl_FragColor=vec4(mix(rev(v),s.rgb,s.a),1.);}';
 const FIM_FITA = 'void main(){vec4 s=sob(v);vec3 o=mix(am(v),s.rgb,s.a);gl_FragColor=vec4(clamp(mix(o,rev(v),uMix)+gr(v)*uGrao,0.,1.),1.);}';
 
 /* filtros que desenham a imagem inteira de novo (nada da foto limpa por baixo): uMix vira contraste, tinta, forca... */
-const INTEIROS = ['pixelito', 'cartucho', 'cordel', 'datilografa'];
+const INTEIROS = ['pixelito', 'cartucho', 'cordel', 'datilografa', 'cupom', 'lata', 'azulejo', 'automato'];
+/* os que tem um final so deles. Na Radioamadora o cabecalho cai certinho nos pontos da imagem; no Itinerario o texto ja vem aceso no painel */
+const FINS = { fitacam: FIM_FITA, telona: 'void main(){vec3 c=rev(v);gl_FragColor=vec4(clamp(c+gr(v)*uGrao,0.,1.),1.);}', itinerario: 'void main(){gl_FragColor=vec4(rev(v),1.);}',
+  radio: 'void main(){vec2 g=vec2(320.,256.);vec4 s=sob((floor(v*g)+.5)/g);gl_FragColor=vec4(mix(clamp(rev(v),0.,1.),s.rgb,s.a),1.);}' };
 /* Astigmatica: 1) separa as luzes que se destacam do entorno, em tamanho pequeno; 2) estica cada uma em 4 direcoes,
-   3 passadas curtas por direcao (7 leituras cada, alcance 7 x 7 x 7); 3) o filtro so soma o resultado. */
+   3 passadas curtas por direcao (7 leituras cada, alcance 7 x 7 x 7), ou 4 na Telona; 3) o filtro so soma o resultado. */
 const LUZES = `float anel(float r){vec2 q=vec2(r/asp(),r);float m=0.;for(int i=0;i<8;i++){float a=float(i)*.785398;m=max(m,luz(am(v+q*vec2(cos(a),sin(a)))));}return m;}
 void main(){vec2 u=vec2(.0012/asp(),.0012);vec3 c=(am(v+u)+am(v-u)+am(v+u*vec2(1,-1))+am(v-u*vec2(1,-1)))*.25;float m=max(c.r,max(c.g,c.b));
  float l=luz(c),s=smoothstep(.74,.97,m)*max(smoothstep(.14,.42,l-anel(.04)),smoothstep(.2,.5,l-anel(.095)));vec3 a=bor(v,.012);a/=max(.05,max(a.r,max(a.g,a.b)));gl_FragColor=vec4(mix(c,a*m,.85)*s,1.);}`;
@@ -186,7 +237,7 @@ export class Laboratorio {
   programa(id) {
     if (this.prog[id]) return this.prog[id];
     const gl = this.gl, p = gl.createProgram();
-    const fonte = id === 'raio' ? RAIO : id === 'luzes' ? BASE + LUZES : BASE + REV[id] + (INTEIROS.includes(id) ? FIM_PIX : id === 'fitacam' ? FIM_FITA : FIM);
+    const fonte = id === 'raio' ? RAIO : id === 'luzes' ? BASE + LUZES : BASE + REV[id] + (FINS[id] || (INTEIROS.includes(id) ? FIM_PIX : FIM));
     for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, fonte]]) {
       const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x);
       if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error('Filtro ' + id + ': ' + gl.getShaderInfoLog(x));
@@ -194,17 +245,17 @@ export class Laboratorio {
     }
     gl.linkProgram(p);
     const u = {};
-    for (const k of ['uTex', 'uSobre', 'uRes', 'uCorte', 'uT', 'uMix', 'uGrao', 'uSem', 'uTemSobre', 'uPal', 'uMem', 'uTemMem', 'uEv', 'uExtra', 'uCores', 'uCel', 'uPasso', 'uCai', 'uGanho']) u[k] = gl.getUniformLocation(p, k);
+    for (const k of ['uTex', 'uSobre', 'uRes', 'uCorte', 'uT', 'uMix', 'uGrao', 'uSem', 'uTemSobre', 'uPal', 'uMem', 'uTemMem', 'uEv', 'uExtra', 'uCores', 'uCel', 'uMira', 'uPasso', 'uCai', 'uGanho']) u[k] = gl.getUniformLocation(p, k);
     return (this.prog[id] = { p, u, a: gl.getAttribLocation(p, 'a') });
   }
 
   /* as luzes da cena esticadas em estrelas, numa imagem pequena que o filtro soma por cima (textura 3) */
   estrelas(o, usa) {
-    const gl = this.gl, H = 540, W = Math.min(960, Math.round((H * o.w) / o.h));
-    if (!this.alvos || this.alvos.W !== W) {
+    const gl = this.gl, W = Math.min(960, Math.round((540 * o.w) / o.h)), H = Math.min(540, Math.round((W * o.h) / o.w)), telona = o.camera === 'telona';
+    if (!this.alvos || this.alvos.W !== W || this.alvos.H !== H) {
       for (const q of this.alvos || []) { gl.deleteTexture(q.t); gl.deleteFramebuffer(q.f); }
       gl.activeTexture(gl.TEXTURE3);
-      const cria = (tipo) => Object.assign([0, 1, 2, 3].map(() => { const t = this.novaTex(), f = gl.createFramebuffer(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, tipo, null); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f }; }), { W });
+      const cria = (tipo) => Object.assign([0, 1, 2, 3].map(() => { const t = this.novaTex(), f = gl.createFramebuffer(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, tipo, null); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f }; }), { W, H });
       this.alvos = cria(this.meia || gl.UNSIGNED_BYTE);
       if (this.meia && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { this.meia = 0; this.alvos = cria(gl.UNSIGNED_BYTE); }
     }
@@ -213,21 +264,24 @@ export class Laboratorio {
     gl.bindFramebuffer(gl.FRAMEBUFFER, soma.f); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     const { p, u, a: at } = this.programa('raio'), T = 0.35 + 1.3 * (o.mix ?? 0.6);
     gl.useProgram(p); gl.viewport(0, 0, W, H); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0); gl.uniform1i(u.uTex, 3);
-    /* astigmatismo: um eixo bem mais comprido que os outros. pisca = cintilar leve */
-    [[0, 1, 1], [90, 0.55, 0.8], [45, 0.3, 0.55], [135, 0.3, 0.55]].forEach(([g, comp, forca], e) => {
-      const an = ((o.angle ?? 0.13) * 180 + g) * Math.PI / 180, dx = (Math.cos(an) * 1.5) / W, dy = (Math.sin(an) * 1.5) / H, pisca = 1 + 0.07 * Math.sin(o.t * (5 + e) + e * 2);
+    /* astigmatismo: um eixo bem mais comprido que os outros. pisca = cintilar leve. Telona: um eixo so, deitado e compridissimo */
+    (telona ? [[0, 0.9, 0.032]] : [[0, 1, 1], [90, 0.55, 0.8], [45, 0.3, 0.55], [135, 0.3, 0.55]]).forEach(([g, comp, forca], e) => {
+      const an = ((telona ? 0 : o.angle ?? 0.13) * 180 + g) * Math.PI / 180, dx = (Math.cos(an) * 1.5) / W, dy = (Math.sin(an) * 1.5) / H, pisca = 1 + 0.07 * Math.sin(o.t * (5 + e) + e * 2);
       const cai = Math.exp(-1 / (46 * T * comp));                                              // quanto a luz perde por passo
-      [[luz, a, 1], [a, b, 7], [b, soma, 49]].forEach(([de, para, k], i) => {
+      /* passos que se sobrepoem (1, 4, 14, 45) dao um risco liso; na estrela, 1, 7, 49 basta e custa menos */
+      const ks = telona ? [1, 4, 14, 45] : [1, 7, 49], fim = ks.length - 1;
+      ks.forEach((k, i) => {
+        const de = i ? (i % 2 ? a : b) : luz, para = i === fim ? soma : i % 2 ? b : a;
         gl.bindFramebuffer(gl.FRAMEBUFFER, para.f); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, de.t);
-        gl.uniform2f(u.uPasso, dx * k, dy * k); gl.uniform1f(u.uCai, cai ** k); gl.uniform1f(u.uGanho, i === 2 ? forca * pisca : 1);
-        if (i === 2) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }
+        gl.uniform2f(u.uPasso, dx * k, dy * k); gl.uniform1f(u.uCai, cai ** k); gl.uniform1f(u.uGanho, i === fim ? forca * pisca : 1);
+        if (i === fim) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }
         gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
       });
     });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, soma.t);
   }
 
-  /* fonte: video/imagem/canvas; sw, sh: tamanho dela. o: { camera, w, h, espelho, zoom, t, semente, mix, grain, palette, sobre, sobreV, memoria, ev }
+  /* fonte: video/imagem/canvas; sw, sh: tamanho dela. o: { camera, w, h, espelho, zoom, t, semente, mix, grain, palette, sobre, sobreV, memoria, ev, mira }
      ev: pontos de luz a mais ou a menos (0 = como veio), aplicados antes do filtro
      memoria: true = usa o proprio quadro anterior; um canvas = usa a imagem dele (a foto herda o rastro do visor) */
   revelar(fonte, sw, sh, o) {
@@ -265,8 +319,9 @@ export class Laboratorio {
       if (u.uPal) gl.uniform3fv(u.uPal, (paletasDe(o.camera)[o.palette || 0] || paletasDe(o.camera)[0]).cores.flatMap(hex));
       if (u.uCores) gl.uniform3fv(u.uCores, DEZESSEIS.flatMap(hex));
       if (u.uCel) gl.uniform2f(u.uCel, ...cel);
+      if (u.uMira) gl.uniform2f(u.uMira, ...(o.mira || [0.5, 0.45]));
     };
-    if (o.camera === 'astigmatica') this.estrelas(o, usa);
+    if (o.camera === 'astigmatica' || o.camera === 'telona') this.estrelas(o, usa);
     usa(o.camera, o.w, o.h);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (o.memoria === true) { gl.activeTexture(gl.TEXTURE2); gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, o.w, o.h, 0); this.temMem = o.camera + o.w + 'x' + o.h; } else this.temMem = '';
@@ -291,7 +346,20 @@ const largura = (s, t) => [...s].reduce((q, ch) => q + (ch === "'" ? t * 0.3 : c
 const MES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
 const dd = (v) => String(v).padStart(2, '0');
 
-/* devolve true se desenhou alguma coisa. est = { data: bool, quando: Date, gravando: bool, seg: numero } */
+/* fase da lua: 0 = nova, 0,25 = crescente, 0,5 = cheia, 0,75 = minguante (conta media, erra menos de um dia) */
+export const lua = (q) => { const f = ((q.getTime() / 864e5 + 2440587.5 - 2451550.26) / 29.530588853) % 1; return f < 0 ? f + 1 : f; };
+/* vista do Brasil: crescente clara do lado esquerdo (C), minguante do direito (D) */
+export function desenhaLua(x, cx, cy, r, f, claro, escuro) {
+  const k = Math.cos(f * 2 * Math.PI), l = f < 0.5 ? -1 : 1; x.fillStyle = escuro; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.fillStyle = claro; x.beginPath();
+  for (let q = -90; q <= 90; q += 6) x.lineTo(cx + l * r * Math.cos(q * Math.PI / 180), cy + r * Math.sin(q * Math.PI / 180));
+  for (let q = 90; q >= -90; q -= 6) x.lineTo(cx + l * k * r * Math.cos(q * Math.PI / 180), cy + r * Math.sin(q * Math.PI / 180));
+  x.fill();
+}
+/* Itinerario: texto curto cabe parado (grande ou pequeno); comprido corre, um LED por passo. Devolve a escala e se corre */
+export function destino(texto) { const w = pontos((texto || '').trim()).w; return { w, cel: w * 2 <= 92 || w > 94 ? 2 : 1, corre: w > 94 }; }
+const HUMOR = ['CURIOSO', 'COM FOME', 'EM PAZ', 'DESCONFIADO', 'FILOSÓFICO', 'COM SAUDADE', 'JULGANDO', 'ENCANTADO', 'SONOLENTO', 'POÉTICO', 'ANIMADO', 'CONFUSO'];
+
+/* devolve true se desenhou alguma coisa. est = { data: bool, quando: Date, gravando: bool, seg: numero, texto, t, sorte, luz, mexe, cor } */
 export function letreiro(cv, camera, est) {
   const x = cv.getContext('2d'), { width: W, height: H } = cv, m = Math.min(W, H);
   x.clearRect(0, 0, W, H);
@@ -309,6 +377,25 @@ export function letreiro(cv, camera, est) {
     }
     if (est.data) { esc(`${dd(q.getHours())}:${dd(q.getMinutes())}`, W * 0.06, H * 0.835); esc(`${dd(q.getDate())} ${MES[q.getMonth()]} ${q.getFullYear()}`, W * 0.06, H * 0.91); fez = true; }
     return fez;
+  }
+  if (camera === 'radio') {                  // canvas de 320 x 256, um ponto por pixel da imagem
+    x.fillStyle = '#0a1430'; x.fillRect(0, 0, W, 25); const hora = `${dd(q.getHours())}:${dd(q.getMinutes())}`, s = 'CQ DE ' + ((est.texto || '').trim() || 'MACADAMIA'), g = pontos(s).w * 2 < W - 44 ? 2 : 1;
+    escrevePontos(x, s, 6, g === 2 ? 7 : 10, g, '#ffe45c'); escrevePontos(x, hora, W - 6 - pontos(hora).w, 10, 1, '#7cf0ff'); return true;
+  }
+  if (camera === 'itinerario') {             // canvas de 96 x 96, um ponto por LED
+    const s = (est.texto || '').trim(); if (!s) return false;
+    const d = destino(s); escrevePontos(x, s, d.corre ? W - (Math.floor((est.t || 0) * 16) % Math.ceil(d.w * 2 + W)) : Math.round((W - d.w * d.cel) / 2), d.cel === 2 ? 80 : 84, d.cel, '#fff'); return true;
+  }
+  if (camera === 'mateira') {
+    const f = m * 0.085, t = f * 0.46, y = H - f / 2; x.fillStyle = '#0b0d0c'; x.fillRect(0, H - f, W, f); x.textBaseline = 'middle'; x.fillStyle = '#e9efe9'; x.font = `700 ${t}px "Roboto Mono",ui-monospace,Menlo,monospace`;
+    x.textAlign = 'left'; x.fillText(((est.texto || '').trim() || 'Mateira 01').toLocaleUpperCase('pt-BR'), m * 0.03, y, W * 0.42); x.textAlign = 'right'; x.fillText(`${dd(q.getDate())}/${dd(q.getMonth() + 1)}/${q.getFullYear()}  ${dd(q.getHours())}:${dd(q.getMinutes())}`, W - f * 1.15, y);
+    desenhaLua(x, W - f * 0.58, y, f * 0.31, lua(q), '#e9efe9', '#3a423d'); return true;
+  }
+  if (camera === 'automato') {
+    const t = m * 0.036, e = m * 0.045, z = (s, px, py, al = 'left') => { x.textAlign = al; x.fillText(s, px, py); }; x.font = `700 ${t}px "Roboto Mono",ui-monospace,Menlo,monospace`; x.textBaseline = 'alphabetic'; x.fillStyle = est.cor || '#ffe2da'; x.shadowColor = 'rgba(0,0,0,.95)'; x.shadowBlur = t * 0.45;
+    const luz = est.luz ?? 0.5, mexe = est.mexe ?? 0; z('UNIDADE MCD-29', e, e + t); z(`${dd(q.getHours())}:${dd(q.getMinutes())}:${dd(q.getSeconds())}`, W - e, e + t, 'right');
+    const l = [`LUZ       ${Math.round(luz * 100)}%`, `MOVIMENTO ${Math.round(mexe * 100)}%`, `HUMOR     ${HUMOR[Math.floor((est.sorte ?? 0.5) * HUMOR.length) % HUMOR.length]}`]; l.forEach((s, i) => z(s, e, H - e - (l.length - 1 - i) * t * 1.45));
+    const w = m * 0.2, h = t * 0.6, px = W - e - w, py = H - e - h; x.strokeStyle = x.fillStyle; x.lineWidth = Math.max(1, m * 0.0035); x.strokeRect(px, py, w, h); x.fillRect(px + h * 0.2, py + h * 0.2, (w - h * 0.4) * Math.max(0.04, luz), h * 0.6); z('ENERGIA', W - e, py - t * 0.45, 'right'); x.shadowBlur = 0; return true;
   }
   if (camera === 'lunar') {                  // placa de vidro com 5 x 5 cruzes, a do meio maior; 10 mm entre elas num quadro de 54 mm
     x.strokeStyle = 'rgba(8,8,10,.8)'; x.lineWidth = Math.max(1, m * 0.0021); x.beginPath();
@@ -371,5 +458,22 @@ export function papel(foto, legenda) {
   x.drawImage(foto, m, m);
   x.strokeStyle = 'rgba(40,30,20,.28)'; x.lineWidth = Math.max(1, l * 0.0016); x.strokeRect(m, m, l, l);
   if (legenda) escrever(x, legenda, c.width / 2, l + m + pe * 0.47, l * 0.125, l * 0.92, '#2f3550');
+  return c;
+}
+/* papel de cupom: cabecalho, foto, itens e codigo de barras de verdade (Code 39 com dia e hora: ddmmaahhmm) */
+const C39 = { 0: '000110100', 1: '100100001', 2: '001100001', 3: '101100000', 4: '000110001', 5: '100110000', 6: '001110000', 7: '000100101', 8: '100100100', 9: '001100100', '*': '010010100' };
+export function cupom(foto, texto, q) {
+  const w = foto.width, k = w / 288, m = Math.round(w * 0.05), fora = Math.round(w * 0.055), P = '#f4f2ec', T = '#2d2d36', c = document.createElement('canvas'), x = c.getContext('2d'), L = w + 2 * m, f = (z, b = 500) => { x.font = `${b} ${z}px "Roboto Mono","Liberation Mono",ui-monospace,Menlo,monospace`; };
+  const cab = Math.round(w * 0.155), pe = Math.round(w * 0.43), H = cab + w + pe, dente = w * 0.012, n = 36;
+  c.width = L + 2 * fora; c.height = H + 2 * fora; x.fillStyle = '#b9835a'; x.fillRect(0, 0, c.width, c.height);
+  x.save(); x.translate(fora, fora); x.beginPath(); for (let i = 0; i <= n; i++) x.lineTo((i * L) / n, i % 2 ? dente : 0); for (let i = n; i >= 0; i--) x.lineTo((i * L) / n, H - (i % 2 ? 0 : dente)); x.closePath();
+  x.shadowColor = 'rgba(40,20,5,.45)'; x.shadowBlur = w * 0.022; x.shadowOffsetY = w * 0.01; x.fillStyle = P; x.fill(); x.shadowColor = 'transparent';
+  x.fillStyle = T; x.textBaseline = 'alphabetic'; x.textAlign = 'center'; f(w * 0.056, 700); x.fillText('WHITE MACADAMIA', L / 2, w * 0.082); f(w * 0.033); x.fillText('CUPOM SEM VALOR FISCAL', L / 2, w * 0.13);
+  x.imageSmoothingEnabled = false; x.drawImage(foto, m, cab);
+  const li = (a, b, y, bo) => { f(w * 0.038, bo ? 700 : 500); x.textAlign = 'left'; x.fillText(a, m, y); x.textAlign = 'right'; x.fillText(b, L - m, y); }, y0 = cab + w;
+  li('001 FOTO CUPOM', '1 UN', y0 + w * 0.06); li('002 LUZ DO DIA', 'GRÁTIS', y0 + w * 0.108); li(`${dd(q.getDate())}/${dd(q.getMonth() + 1)}/${q.getFullYear()} ${dd(q.getHours())}:${dd(q.getMinutes())}`, 'TOTAL 1', y0 + w * 0.165, 1);
+  const cod = `*${dd(q.getDate())}${dd(q.getMonth() + 1)}${dd(q.getFullYear() % 100)}${dd(q.getHours())}${dd(q.getMinutes())}*`, un = Math.max(1, Math.floor((w * 0.86) / (cod.length * 16))); let px = Math.round((L - (cod.length * 16 - 1) * un) / 2); const by = Math.round(y0 + w * 0.195), bh = Math.round(w * 0.11);
+  for (const ch of cod) { [...C39[ch]].forEach((g, i) => { const l = (g === '1' ? 3 : 1) * un; if (i % 2 === 0) x.fillRect(px, by, l, bh); px += l; }); px += un; }
+  const tt = (texto || '').trim().toLocaleUpperCase('pt-BR') || 'OBRIGADO, VOLTE SEMPRE'; x.textAlign = 'center'; f(w * 0.042, 700); const tw = x.measureText(tt).width; if (tw > w) f((w * 0.042 * w) / tw, 700); x.fillText(tt, L / 2, y0 + w * 0.375); x.restore();
   return c;
 }

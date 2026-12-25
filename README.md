@@ -23,6 +23,16 @@ Câmeras antigas (e algumas inventadas) em cima de uma mesa. A pessoa desliza a 
 | Astigmática | Inventada: olho que vê estrelas | Cada ponto de luz vira estrela de raios compridos; dá para girar os raios |
 | Cordel | Inventada: xilogravura | Preto entalhado em papel colorido, com título de folheto |
 | Datilógrafa | Inventada: máquina de escrever | A foto é feita de letras, com fita preta e vermelha |
+| Cupom | Impressora de caixa | Pontilhado térmico em papel de cupom, com código de barras de verdade (dia e hora) |
+| Lata | Lata com furo de agulha | Sem lente, papel curvado, exposição longa: quem se mexe vira fantasma |
+| Flip 2005 | Celular de abrir, anos 2000 | 240 x 320, cor lavada, 15 quadros por segundo |
+| Radioamadora | Imagem por ondas de rádio (SSTV) | A foto chega linha por linha, e o chiado é feito dela |
+| Duas Cores 22 | Cinema colorido, 1922 | Só vermelho e verde-azulado |
+| Mateira | Armadilha de fotografar bicho | Cinza noturno, data, hora e a lua do dia |
+| Telona | Lente de cinema | Imagem 2,39:1 e luz que vira risco azul |
+| Azulejo | Inventada: painel pintado à mão | Azulejos em quatro cores, montados peça por peça |
+| Itinerário | Inventada: letreiro de ônibus | Painel de 96 x 96 LEDs com o destino escrito |
+| Autômato | Inventada: olho de robô | A mira persegue o que se mexe; luz e movimento são medidos de verdade |
 
 Todas têm controle de exposição (**EV**, de −3 a +3), temporizador, flash, zoom com os dedos e tela cheia.
 

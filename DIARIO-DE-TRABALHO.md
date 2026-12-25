@@ -65,3 +65,16 @@ Também pedido: tudo que é visual segue o `APPLE.md`. A foto ia sozinha para o 
 - (2) A página não tem como esconder o aviso do Chrome. Decisão do Igor: nada baixa sozinho; baixa só pela galeria (Selecionar, ou a foto aberta). A chave "Salvar também neste aparelho" saiu dos Ajustes e a preferência `save_phone` saiu do servidor.
 - Continua valendo: se a foto não couber no servidor (limite cheio), ela é salva no celular para não se perder.
 - Alternativa guardada: gravar direto numa pasta do celular (`showDirectoryPicker`, Chrome 132+ no Android). Não usei porque há relatos de a permissão voltar a ser pedida, e não dá para testar aqui.
+
+### 24/12/2026 - versão 6: mais dez câmeras (29 no total)
+- O Igor pediu ideias novas, sem voltar às que deixou passar. De 18 (`white-macadamia/IDEIAS-LEVA-3.md`, no projeto do Claude) escolheu 1, 3, 4, 6, 7, 8, 9, 13, 15 e 16. **As que ele não escolheu estão descartadas: não oferecer de novo.**
+- Cupom: código de barras Code 39 com ddmmaahhmm, conferido com leitor de verdade no teste. Texto do rodapé é da pessoa.
+- Lata: exposição longa pela memória do quadro anterior; "Tempo do furo aberto" regula. Soma um chuvisco de meio nível para o fantasma sumir por completo.
+- Radioamadora: na revelação, o som é a própria foto (1500 Hz no preto, 2300 Hz no branco, apito de 1200 Hz por linha). Pular cala o som.
+- Mateira: sem temperatura, porque o celular não mede. Lua desenhada como se vê no Brasil (crescente em C).
+- Telona: 2,39:1. Em pé fica uma tirinha; a claquete avisa para virar o celular. De dia o risco enfraquece de propósito.
+- Itinerário: texto curto fica parado, comprido corre. A foto pega o texto no ponto em que está.
+- Autômato: luz e movimento são medidos de verdade em 32 x 24; o humor é sorteado. Não reconhece nada.
+- Peso medido aqui (sem placa de vídeo, só para comparar): Astigmática 153, Telona 142, as outras nove entre 31 e 57 (Solara 34).
+- Lição repetida: nome de classe curto colide entre telas (`linha` e `parada` já existiam em `telas.css`). Conferir com grep antes de criar.
+- NÃO verificado em celular real: as dez novas. Atenção à fluidez da Telona, ao som da Radioamadora e à mira do Autômato.

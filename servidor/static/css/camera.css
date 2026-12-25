@@ -3,7 +3,7 @@
 .camera .corpo{position:absolute;inset:0;transition:opacity .3s}.camera .corpo svg{display:block;width:100%;height:100%}
 .sonda{position:absolute;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .camera .visor{position:absolute;overflow:hidden;border-radius:6px;background:#08080a;touch-action:none}
-.camera[data-camera=bobina] .visor{border-radius:18px}.camera:is([data-camera=pixelito],[data-camera=cartucho],[data-camera=datilografa],[data-camera=cordel]) .visor{border-radius:2px}.camera[data-camera=astigmatica] .visor{border-radius:10px}.camera[data-camera=cassete] .visor{border-radius:12px}.camera[data-camera=estudio] .visor{border-radius:14px}
+.camera[data-camera=bobina] .visor{border-radius:18px}.camera:is([data-camera=pixelito],[data-camera=cartucho],[data-camera=datilografa],[data-camera=cordel]) .visor{border-radius:2px}.camera:is([data-camera=cupom],[data-camera=radio],[data-camera=azulejo],[data-camera=itinerario],[data-camera=telona],[data-camera=lata]) .visor{border-radius:2px}.camera:is([data-camera=astigmatica],[data-camera=flip],[data-camera=automato]) .visor{border-radius:10px}.camera[data-camera=cassete] .visor{border-radius:12px}.camera[data-camera=estudio] .visor{border-radius:14px}
 .imagem{display:block;width:100%;height:100%}
 .lamina{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}.lamina.on{animation:lamina .17s linear}@keyframes lamina{0%,45%{opacity:1}100%{opacity:0}}
 .sem-movimento .lamina.on{animation:lamina .17s linear!important}
@@ -34,8 +34,12 @@
 .gravando :is(.sair,.regular,.flash,.timer,.virar,.ultima,.modo){opacity:0;pointer-events:none}
 @keyframes roda{to{transform:rotate(360deg)}}.gravando .carretel{animation:roda 3.2s linear infinite}
 .gravando .tally{fill:#ff3b30}
+.claquete{transform:rotate(-15deg);transition:transform .16s cubic-bezier(.5,0,1,.6)}.gravando .claquete{transform:none}.infra{transition:fill .3s}.gravando .infra{fill:#b8413a}
+@keyframes acende{0%,60%{fill:#ffd27a}61%,100%{fill:#7a3d12}}.gravando .pediu{animation:acende .9s linear infinite}@keyframes voz{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}.gravando .voz{animation:voz .7s ease-in-out infinite}
 @keyframes pisca{0%,55%{fill:#8dff6a}56%,100%{fill:#6d7a5e}}.salvando .led{animation:pisca .21s linear infinite}
 .banho{position:absolute;inset:0;background:#140705;display:grid;grid-template:100%/100%;place-items:center;overflow:hidden;cursor:pointer}.banho img{max-width:88%;max-height:86%;margin-top:1.2rem;display:block}.banho.prensa{background:#2b1a10}.banho.digita{background:#fbf7ec}.banho:is(.prensa,.digita) img{margin-top:0;max-width:94%;max-height:94%}.banho.digita img{max-width:100%;max-height:100%}
+.banho.imprime{background:#b9835a}.banho.recebe{background:#07090d}.banho.monta{background:#b4ab9d}.banho.imprime img{margin-top:0;max-width:96%;max-height:96%}.banho:is(.recebe,.monta) img{margin-top:0;max-width:100%;max-height:100%}
+.banho .varre{position:absolute;left:0;right:0;top:0;height:3px;margin-top:-2px;background:#e8ffe0;box-shadow:0 0 12px 2px #9dffb0}.pecas{position:absolute;inset:0;display:grid}.pecas i{background:#e9e4d8;box-shadow:inset 0 0 0 1.5px #b4ab9d}
 .banho span{position:absolute;left:50%;top:.45rem;translate:-50% 0;padding:.2rem .8rem;border-radius:1rem;background:#000000a6;color:#f6e6c4;font-size:.86rem;font-weight:600}
 .grande .corpo{opacity:0}.grande :is(.b:not(.ultima):not(.on),.modo){background:#1c1c1f99;color:#fff;-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);box-shadow:inset 0 1px 0 #ffffff30}.grande .modo button{color:#fff}.grande .modo i{background:#fff}.grande .modo button[aria-checked=true]{color:#1c1c1f}.grande .disparo{background:#ffffff4d}.grande .visor{border-radius:0}
 .estreito .modo button{min-width:3.05rem;padding:0 .4rem;font-size:.82rem}
