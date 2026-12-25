@@ -23,12 +23,21 @@ export async function api(metodo, url, corpo, cru = false) {
   return d;
 }
 
-let guardaT = 0, pend = {};
+let guardaT = 0, pend = {}, indo = {};
+const mandarPrefs = () => {
+  clearTimeout(guardaT); if (!S.user || !Object.keys(pend).length) return;
+  const q = indo = pend, eu = S.user.id; pend = {};
+  api('PATCH', '/api/me/prefs', q).catch((e) => { if (e.status) aviso(e.message); else if (S.user?.id === eu) pend = { ...q, ...pend }; }).finally(() => { if (indo === q) indo = {}; });     // sem conexao: guarda e tenta quando voltar
+};
+for (const ev of ['online', 'pagehide']) addEventListener(ev, mandarPrefs);
+addEventListener('wm-saiu', () => { pend = {}; indo = {}; });     // nada de uma conta passa para a outra
+document.addEventListener('visibilitychange', mandarPrefs);
+export const comPendentes = (u) => { if (u) Object.assign(u.prefs, indo, pend); return u; };     // o que ainda nao chegou ao servidor vale mais
+
 export function guardarPrefs(p) {             // aplica na hora, grava em seguida (junta varias mudancas)
   if (!S.user) return;
   Object.assign(S.user.prefs, p); Object.assign(pend, p); aplicarTema();
-  clearTimeout(guardaT);
-  guardaT = setTimeout(() => { const q = pend; pend = {}; api('PATCH', '/api/me/prefs', q).catch((e) => { if (e.status) aviso(e.message); }); }, 350);
+  clearTimeout(guardaT); guardaT = setTimeout(mandarPrefs, 350);
 }
 export const TEMAS = [['macadamia', 'Macadâmia', '#f3e8d5'], ['branco', 'Branco', '#ffffff'], ['preto', 'Preto', '#0b0b0c']];
 export function aplicarTema(cor) {
@@ -127,6 +136,7 @@ const T = {
   tempo: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.500V9.500M9.5 3h5"/>', virar: '<path d="M4.5 11a7.5 7.5 0 0 1 13.300-4M19.5 13a7.5 7.5 0 0 1-13.300 4M18.200 3v4.200H14M5.800 21v-4.200H10"/>',
   cheia: '<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/>', menor: '<path d="M9 4v3a2 2 0 0 1-2 2H4M20 9h-3a2 2 0 0 1-2-2V4M15 20v-3a2 2 0 0 1 2-2h3M4 15h3a2 2 0 0 1 2 2v3"/>',
   baixar: '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.500M5 20h14"/>', lixo: '<path d="M4.5 7h15M9.5 7V4.500h5V7M6.5 7l.8 12.500h9.400L17.5 7M10 11v5M14 11v5"/>', enviar: '<path d="M12 15.500V4M8 7.500L12 3.500l4 4M7 11H5.500v9.500h13V11H17"/>',
+  coracao: '<path d="M12 20.200C6.500 16.300 3.600 13.200 3.600 9.400A4.650 4.650 0 0 1 12 6.700a4.650 4.650 0 0 1 8.400 2.700c0 3.800-2.900 6.900-8.400 10.800z"/>',
   mais: '<path d="M12 5v14M5 12h14"/>', certo: '<path d="M5 12.500l4.5 4.500L19 7.5"/>', dir: '<path d="M9.5 5l6.5 7-6.5 7"/>', play: '<path d="M8 5.500v13l10.5-6.500z" fill="currentColor"/>',
 };
 export const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${T[n]}</svg>`;

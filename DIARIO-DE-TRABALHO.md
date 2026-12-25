@@ -78,3 +78,12 @@ Também pedido: tudo que é visual segue o `APPLE.md`. A foto ia sozinha para o 
 - Peso medido aqui (sem placa de vídeo, só para comparar): Astigmática 153, Telona 142, as outras nove entre 31 e 57 (Solara 34).
 - Lição repetida: nome de classe curto colide entre telas (`linha` e `parada` já existiam em `telas.css`). Conferir com grep antes de criar.
 - NÃO verificado em celular real: as dez novas. Atenção à fluidez da Telona, ao som da Radioamadora e à mira do Autômato.
+
+### 24/12/2026 - versão 7: favoritas
+- Pedido do Igor: um botão de favoritas, porque com 29 câmeras achar uma deslizando demora.
+- Coração ao lado do nome, na ficha da mesa. As marcadas vão para o começo, na ordem em que foram marcadas. Quem está no centro continua no centro: só as vizinhas trocam.
+- Seletor "Todas / Favoritas" em cima (escolha do Claude): só aparece quando existe alguma favorita. Tirar uma dentro de "Favoritas" mostra Desfazer.
+- As favoritas ficam na conta (valem em qualquer aparelho); o seletor fica no aparelho.
+- Preferências: o que foi mudado sem conexão agora é guardado e mandado quando a conexão volta, e o que ainda não chegou ao servidor não é desfeito ao abrir os ajustes. Vale enquanto o app está aberto.
+- `WM_SO=favoritas python testes/test_tela.py` prova só esta parte, em um minuto.
+- NÃO verificado em celular real: a vibração curta ao marcar.

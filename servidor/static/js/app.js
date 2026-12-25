@@ -1,5 +1,5 @@
 /* Liga as telas: entrar -> mesa -> camera / fotos / ajustes. O veu preto e a troca entre mesa e camera. */
-import { $, Mola, S, api, aplicarTema, aviso, el, reduz } from './nucleo.js';
+import { $, Mola, S, api, aplicarTema, aviso, comPendentes, el, reduz } from './nucleo.js';
 import { porId } from './cameras.js';
 import { criarMesa } from './mesa.js';
 import { Camera } from './camera.js';
@@ -32,9 +32,9 @@ async function rota() {
   if (nome !== 'fotos') { galeria.fechar(); visor.fechar(); }
   aplicarTema();
   if (nome === 'fotos') { if (id) { mostra('fotos', 'visor'); $('meta[name=theme-color]').content = '#000'; if (!galeria.aberta) galeria.abrir(); await visor.abrir(id); } else { visor.fechar(); mostra('fotos'); if (!galeria.aberta) await galeria.abrir(); } }
-  else if (nome === 'ajustes') { S.user = (await api('GET', '/api/state').catch(() => S)).user || S.user; telaAjustes(tela('ajustes')); mostra('ajustes'); }
+  else if (nome === 'ajustes') { S.user = comPendentes((await api('GET', '/api/state').catch(() => S)).user || S.user); telaAjustes(tela('ajustes')); mostra('ajustes'); }
   else if (nome === 'contas' && S.user.is_admin) { telaContas(tela('contas')); mostra('contas'); }
-  else { atual = 'mesa'; mostra('mesa'); mesa.medir(); document.querySelectorAll('.cam.indo').forEach((b) => b.classList.remove('indo')); }
+  else { atual = 'mesa'; mostra('mesa'); mesa.atualizar(); mesa.medir(); document.querySelectorAll('.cam.indo').forEach((b) => b.classList.remove('indo')); }
   veuIr(0, 0.5);
 }
 

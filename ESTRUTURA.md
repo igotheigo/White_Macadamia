@@ -5,11 +5,11 @@ Dados em `/data`: `macadamia.db`, `secret.key`, `midia/<id da conta>/<id>.jpg|mp
 
 **servidor/static/js/**
 - `app.js` - liga as telas (rotas `#/mesa`, `#/camera/ID`, `#/fotos`, `#/fotos/ID`, `#/ajustes`, `#/contas`) e o véu preto entre mesa e câmera
-- `nucleo.js` - pedidos ao servidor, molas, avisos, folhas (painéis), ícones, temas
+- `nucleo.js` - pedidos ao servidor, preferências (`guardarPrefs` junta, manda e guarda o que não chegou), molas, avisos, folhas (painéis), ícones, temas
 - `cameras.js` - as 29 câmeras: ficha, desenho da frente (mesa) e do corpo (visão da câmera), paletas
 - `filtros.js` - um programa WebGL por câmera, data/REC/cruzes por cima, papel da Instanta e do Lambe-lambe, folheto do Cordel (`folheto`), estrelas da Astigmática (`LUZES`, `RAIO`, `estrelas`), folha de letras da Datilógrafa (`folhaDeLetras`), papel do Cupom (`cupom`), fase da lua (`lua`), risco da Telona (mesmo motor das estrelas, um eixo só), memória do quadro anterior (rastro do Estúdio)
 - `pontos.js` - letra de pontinhos 5 x 7 (letreiro do Itinerário, cabeçalho da Radioamadora, desenhos em SVG)
-- `mesa.js` - a mesa que desliza
+- `mesa.js` - a mesa que desliza e as favoritas (coração, seletor Todas/Favoritas; `lista` = números de `CAMERAS` da esquerda para a direita, `lugar` = o inverso, `arrumar` refaz a ordem)
 - `camera.js` - EV (`montarDial`, `evAparelho`), revelações (`mostrar`: negativo, prensa, digita, imprime, recebe, monta), som da Radioamadora (`chiado`), mira do Autômato (`medir`, `mirar`), som do disquete, visor, botões, foto, vídeo, temporizador, flash, zoom, tela cheia, ajustes da câmera
 - `envio.js` - fila de fotos no aparelho, vídeo em pedaços, baixar pela galeria
 - `galeria.js` - grade e visor de foto

@@ -7,11 +7,11 @@
   --fundo:#f3e8d5;--papel:#fffaf0;--papel2:#efe2cb;--texto:#38271a;--texto2:#6f5a47;--fio:#38271a1c;--forte:#7a4a28;--no-forte:#fff8ec;--perigo:#b3372a;
   --vidro:#fffaf0a8;--vidro-luz:#ffffffb0;--sombra:#4b2f1626;
   --parede:#f1e5d0;--luz:#fbf3e3;--tampo:#d6b183;--tampo2:#c99f6d;--borda:#e4c59b;--veio:#b98c59;--na-mesa:#3b2413;--na-mesa2:#5b3d22;--sombra-mesa:#5a351280;
-  --noz:#9a6238;--noz2:#7c4a27;--folha:#7d9468;--folha2:#66804f;color-scheme:light}
+  --favor:#b32d24;--noz:#9a6238;--noz2:#7c4a27;--folha:#7d9468;--folha2:#66804f;color-scheme:light}
 [data-tema=branco]{--fundo:#f6f6f7;--papel:#fff;--papel2:#ececef;--texto:#1c1c1f;--texto2:#626268;--fio:#1c1c1f17;--forte:#1c1c1f;--no-forte:#fff;--perigo:#c22f24;
-  --vidro:#ffffffa8;--vidro-luz:#fff;--sombra:#0000001f;--parede:#f4f4f6;--luz:#fff;--tampo:#e4e4e8;--tampo2:#d8d8dd;--borda:#f1f1f4;--veio:#c6c6cc;--na-mesa:#1c1c1f;--na-mesa2:#55555b;--sombra-mesa:#30303a66}
+  --vidro:#ffffffa8;--vidro-luz:#fff;--sombra:#0000001f;--parede:#f4f4f6;--luz:#fff;--tampo:#e4e4e8;--tampo2:#d8d8dd;--borda:#f1f1f4;--veio:#c6c6cc;--na-mesa:#1c1c1f;--na-mesa2:#55555b;--sombra-mesa:#30303a66;--favor:#d0342a}
 [data-tema=preto]{--fundo:#0b0b0c;--papel:#1a1a1c;--papel2:#2a2a2d;--texto:#f3efe8;--texto2:#a9a49b;--fio:#ffffff1c;--forte:#f0dcb8;--no-forte:#2a1c0e;--perigo:#ff7a6b;
-  --vidro:#2a2a2da0;--vidro-luz:#ffffff24;--sombra:#00000080;--parede:#0f0f11;--luz:#1f1d1c;--tampo:#262322;--tampo2:#1b1918;--borda:#393432;--veio:#151312;--na-mesa:#f3efe8;--na-mesa2:#b5aea3;--sombra-mesa:#000000b0;color-scheme:dark}
+  --vidro:#2a2a2da0;--vidro-luz:#ffffff24;--sombra:#00000080;--parede:#0f0f11;--luz:#1f1d1c;--tampo:#262322;--tampo2:#1b1918;--borda:#393432;--veio:#151312;--na-mesa:#f3efe8;--na-mesa2:#b5aea3;--sombra-mesa:#000000b0;--favor:#ff7566;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{font:100%/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-optical-sizing:auto;-webkit-text-size-adjust:100%;overscroll-behavior:none}
 body{margin:0;background:var(--fundo);color:var(--texto);height:100dvh;overflow:hidden;overscroll-behavior:none;transition:background-color .35s}

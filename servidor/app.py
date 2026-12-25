@@ -313,6 +313,11 @@ def create_app(config=None):
         for k in ("reduce_motion", "reduce_transparency", "shutter_sound"):
             if k in j:
                 p[k] = bool(j[k])
+        if "favorites" in j:                        # cameras favoritas, na ordem em que a pessoa marcou
+            f = j["favorites"]
+            if not isinstance(f, list) or any(not isinstance(c, str) or c not in CAMERAS for c in f):
+                abort(400, "Câmera inválida.")
+            p["favorites"] = list(dict.fromkeys(f))
         if isinstance(j.get("cameras"), dict):      # ajustes por camera: intensidade, granulado, data, paleta, legenda
             cams = p.setdefault("cameras", {})
             for cid, v in j["cameras"].items():

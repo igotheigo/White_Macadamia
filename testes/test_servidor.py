@@ -170,6 +170,12 @@ ap.config["FOLGA"] = 0
 r = j(ana, "patch", "/api/me/prefs", json={"theme": "preto", "save_phone": True, "cameras": {"instanta": {"mix": 3, "angle": .5, "grain": .25, "date": 1, "caption": "x" * 99, "lixo": 1}}}).json
 ver("preferencias limpas", r["theme"] == "preto" and "save_phone" not in r and r["cameras"]["instanta"] == {"mix": 1, "angle": .5, "grain": .25, "date": True, "caption": "x" * 40}, str(r))
 ver("tema invalido", j(ana, "patch", "/api/me/prefs", json={"theme": "roxo"}).status_code == 400)
+r = j(ana, "patch", "/api/me/prefs", json={"favorites": ["telona", "nocta", "telona"]}).json
+ver("favoritas: guarda a ordem, sem repetir, e nao mexe no resto", r["favorites"] == ["telona", "nocta"] and r["theme"] == "preto" and "instanta" in r["cameras"], str(r))
+for ruim in ("nocta", ["nocta", "kodak"], [["nocta"]], [1], {"nocta": 1}, None):
+    ver("favoritas invalidas: %r" % (ruim,), j(ana, "patch", "/api/me/prefs", json={"favorites": ruim}).status_code == 400)
+ver("favoritas: recusa nao estraga as que estavam, e sao de cada conta", ana.get("/api/state").json["user"]["prefs"]["favorites"] == ["telona", "nocta"] and "favorites" not in adm.get("/api/state").json["user"]["prefs"])
+ver("favoritas: da para tirar todas", j(ana, "patch", "/api/me/prefs", json={"favorites": []}).json["favorites"] == [])
 
 # senhas e contas
 ana2 = cli()
