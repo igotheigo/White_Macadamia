@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # White Macadamia - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=b0371762d93f6748c2a2f0c1983e9409f716f383
+REV=9def60be8b3dd63637a1f76a58952ea7d89a94c9
 REPO=igotheigo/White_Macadamia
 IP=${WM_IP:-100.80.17.50}
 BASE=${WM_BASE:-/root/white-macadamia}
@@ -50,7 +50,7 @@ d2a0fcf0bed260f11988ddf06b39a5cf3126e6ebcbf05d9e40afdc1c361beec6  app.py
 139601798df02932eb6a9ef501db2fb070bf18d5edaf9f92911d5f7fd2892ea6  static/css/base.css
 8f495e6f6114f284eda892bf151a182d2bd60005d89d375fdadf0080970ac474  static/css/camera.css
 d362fe84595faf0a5d8fb781988cd3cc1334b0e1ca63dd7a1e34e0bffea1ba3e  static/css/mesa.css
-3edcc00d3c3d43b92099c1e6b90ee709ae3d1c2531c2bdc0cb37ffc326ebc015  static/css/telas.css
+f451f71e56161913ca3f68c13f4b5bba8b11df18e19f14db762ccaf9bf614f9d  static/css/telas.css
 163a2b400e16916ad3196296c946c526d0efce6baf22a2164269ffc62fb9f671  static/fontes/caveat-LICENSE.txt
 d51e2283010e661d9f3dafdc9ff4b82b2ebcb2f7aa43ca48a105f5f68d46cc32  static/fontes/caveat.woff2
 6cb8a5e3f60a5b23d1e5fff9b6fa860f0e5d4055a67bb262497c1e8d8fc13b05  static/fontes/madeira-LICENSE.txt
@@ -69,7 +69,7 @@ f1ac4bed4c5c34bb932a205c96e80da684709233de0059b2e6fdfef295e2bb03  static/js/came
 681863fd4e74e4a4a8522fa04bc93f1f47e09dd75bc1dd9738c4921925e6ae66  static/js/cameras.js
 de1a1f37d92d06d48b7063cc5ad1e6e88e7607f55bcfbfef26d54dd41331d74f  static/js/envio.js
 1d23d2147bb15123cf1c47c3e75d9be3be75b724e54deb57281788aae5cf3049  static/js/filtros.js
-e08eca5e2d119ba168e0278d8cd30dc500fad4504c8cb00e644461f5291fa142  static/js/galeria.js
+740d5fe7ac85e2173a8408b6de3b12de5491221f2625ffbbb465d8e06e5c1100  static/js/galeria.js
 4f13bc5d95c8baf09eeffdde4e1757589d4990a70c8965a95e572424910f51ab  static/js/mesa.js
 2e4421959abc058b023faa024836224bf0dbab13dbdd1fccdd6e5be0d466a76d  static/js/nucleo.js
 506e161714837171074a7f3b35dee7ead0782f61797ccfc34006de9fe9c2797a  static/js/pontos.js
