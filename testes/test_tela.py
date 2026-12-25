@@ -1,6 +1,6 @@
 """Uso de verdade no navegador, com camera e microfone de mentira. Uso: python testes/test_tela.py [pasta-das-fotos-de-tela]
 Precisa de: pip install playwright (com chromium) e ffmpeg. WM_CANAL=chrome usa o Chrome instalado (grava mp4).
-WM_SO=favoritas prova so a mesa e as favoritas (um minuto; o completo leva uns quinze)."""
+WM_SO=favoritas prova so a mesa e as favoritas, WM_SO=segurar so a selecao na galeria (um minuto; o completo leva uns quinze)."""
 import json
 import os
 import subprocess
@@ -205,6 +205,79 @@ def favoritas(b, est):
     q.context.close()
 
 
+def segurar(b, est):
+    """Segurar numa foto comeca a selecao; sem soltar, arrastar marca as do caminho."""
+    q = pagina(b, storage_state=est); q.goto(U); q.wait_for_selector(".ficha h2")
+    novas = q.evaluate("""async()=>{const ids=[];for(let i=0;i<75;i++){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle=`hsl(${i*9} 60% 55%)`;x.fillRect(0,0,64,64);
+      const f=await new Promise(r=>c.toBlob(r,'image/jpeg'));const r=await fetch('/api/photos?camera=solara',{method:'POST',headers:{'X-WM':'1','Content-Type':'application/octet-stream'},body:f});if(!r.ok)throw Error(r.status);ids.push((await r.json()).id)}return ids}""")
+    ir(q, "#/fotos"); q.wait_for_selector(".item"); q.wait_for_timeout(900)
+    menu = "()=>{const e=new MouseEvent('contextmenu',{bubbles:true,cancelable:true});document.querySelectorAll('.item img')[4].dispatchEvent(e);return e.defaultPrevented}"      # o navegador de teste nao abre o menu sozinho
+    c = q.context.new_cdp_session(q)
+
+    def toque(tipo, x=0, y=0):
+        c.send("Input.dispatchTouchEvent", {"type": "touch" + tipo, "touchPoints": [] if tipo == "End" else [{"x": x, "y": y}]})
+
+    def meio(n):
+        r = q.locator(".item").nth(n).bounding_box(); return r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
+
+    def est_():
+        return q.evaluate("()=>({modo:!document.querySelector('.acoes').hidden,texto:document.querySelector('.acoes span').textContent,botao:document.querySelector('.escolher').textContent,quais:[...document.querySelectorAll('.item')].flatMap((b,i)=>b.getAttribute('aria-pressed')==='true'?[i]:[]),rolo:document.querySelector('#fotos .rolo').scrollTop,n:document.querySelectorAll('.item').length,url:location.hash})")
+
+    def segura(n, ms=700):
+        toque("Start", *meio(n)); q.wait_for_timeout(ms)
+    img = q.evaluate_handle("document.querySelectorAll('.item img')[4]")
+    segura(4); e = est_()
+    ver("segurar comeca a selecao ainda com o dedo na tela", e["modo"] and e["quais"] == [4] and e["texto"] == "1 selecionada" and e["botao"] == "Cancelar", e)
+    ver("segurar nao redesenha a grade", q.evaluate("i=>i.isConnected", img))
+    ver("o menu do navegador nao cobre a selecao", q.evaluate(menu))
+    toque("End"); q.wait_for_timeout(500); e = est_()
+    ver("sem o dedo, o menu do botao direito continua", not q.evaluate(menu))
+    ver("soltar nao desmarca nem abre a foto", e["quais"] == [4] and e["url"] == "#/fotos", e)
+    q.touchscreen.tap(*meio(7)); q.touchscreen.tap(*meio(1)); q.wait_for_timeout(200); e = est_()
+    ver("depois e so tocar nas outras", e["quais"] == [1, 4, 7] and e["texto"] == "3 selecionadas", e); q.screenshot(path=SAIDA / "74-segurar.png")
+    for n in (1, 4, 7):
+        q.touchscreen.tap(*meio(n))
+    q.wait_for_timeout(200); e = est_(); ver("desmarcar a ultima sai da selecao", not e["modo"] and e["botao"] == "Selecionar" and q.locator(".item[aria-pressed]").count() == 0, e)
+    segura(3, 440); toque("End"); q.wait_for_timeout(400); e = est_(); ver("soltar logo que marca tambem vale", e["quais"] == [3] and e["url"] == "#/fotos", e)
+    q.click(".escolher"); ver("Cancelar sai", not est_()["modo"])
+    # sem soltar, arrastar
+    segura(2); a, d = meio(2), meio(9)
+    for i in range(1, 9):
+        toque("Move", a[0] + (d[0] - a[0]) * i / 8, a[1] + (d[1] - a[1]) * i / 8); q.wait_for_timeout(25)
+    e = est_(); ver("segurar e arrastar marca as do caminho, sem rolar", e["quais"] == list(range(2, 10)) and e["rolo"] == 0, e)
+    toque("Move", *meio(5)); q.wait_for_timeout(100); e = est_(); ver("voltar o dedo desmarca o que passou", e["quais"] == [2, 3, 4, 5], e)
+    toque("End"); q.wait_for_timeout(300)
+    segura(3); toque("Move", *meio(4)); q.wait_for_timeout(60); toque("Move", meio(4)[0] + 2, meio(4)[1]); q.wait_for_timeout(100); toque("End"); q.wait_for_timeout(300); e = est_()
+    ver("comecar numa marcada desmarca o caminho", e["quais"] == [2, 5], e)
+    # ate a borda: rola sozinha e passa da primeira pagina sem perder o dedo
+    x, y = meio(6); segura(6); n0 = est_()["n"]
+    for i in range(1, 9):
+        toque("Move", x, y + (780 - y) * i / 8); q.wait_for_timeout(20)
+    q.wait_for_timeout(1200); e = est_()
+    for _ in range(40):
+        g = est_()
+        if g["n"] > n0 and len(g["quais"]) > n0:
+            break
+        q.wait_for_timeout(300)
+    ver("arrastar passa para a segunda pagina de fotos", g["n"] > n0 and len(g["quais"]) > n0, (n0, g["n"], len(g["quais"])))
+    q.evaluate("dispatchEvent(new Event('wm-salva'))"); q.wait_for_timeout(700); toque("Move", x, 779); toque("Move", x, 500); q.wait_for_timeout(300); f = est_()
+    ver("na borda a grade rola e continua marcando", e["rolo"] > 300 and len(e["quais"]) > 14, (e["rolo"], len(e["quais"])))
+    ver("grade redesenhada com o dedo na tela: a selecao continua", f["modo"] and len(f["quais"]) > 14 and f["quais"][0] == 2, (f["rolo"], len(f["quais"])))
+    toque("End"); q.wait_for_timeout(300); r0 = est_()["rolo"]; q.wait_for_timeout(400); ver("soltar para de rolar", est_()["rolo"] == r0)
+    q.click(".escolher"); q.evaluate("document.querySelector('#fotos .rolo').scrollTop=0"); q.wait_for_timeout(300)
+    # rolar e tocar continuam como eram
+    toque("Start", 206, 600)
+    for i in range(1, 9):
+        toque("Move", 206, 600 - i * 40); q.wait_for_timeout(16)
+    q.wait_for_timeout(600); toque("End"); q.wait_for_timeout(600); e = est_(); ver("rolar com o dedo parado no fim nao seleciona", e["rolo"] > 150 and not e["modo"], e)
+    q.evaluate("document.querySelector('#fotos .rolo').scrollTop=0"); q.wait_for_timeout(300); q.touchscreen.tap(*meio(3)); q.wait_for_timeout(700); ver("toque curto abre a foto", "#/fotos/" in est_()["url"])
+    ir(q, "#/fotos"); q.wait_for_timeout(500); q.click(".escolher"); q.touchscreen.tap(*meio(0)); q.touchscreen.tap(*meio(0)); q.wait_for_timeout(200); e = est_()
+    ver("pelo botao Selecionar, zerar continua na selecao", e["modo"] and e["quais"] == [] and e["texto"] == "Toque nas fotos", e)
+    q.click(".escolher"); segura(1); toque("End"); ir(q, "#/mesa"); q.wait_for_timeout(700); ir(q, "#/fotos"); q.wait_for_timeout(700); ver("sair da galeria limpa a selecao", not est_()["modo"])
+    ver("limpa o que a prova criou", q.evaluate("ids=>fetch('/api/media/delete',{method:'POST',headers:{'X-WM':'1','Content-Type':'application/json'},body:JSON.stringify({ids})}).then(r=>r.status)", novas) == 200)
+    q.context.close()
+
+
 SO = os.environ.get("WM_SO", "")
 try:
     with sync_playwright() as p:
@@ -224,7 +297,11 @@ try:
         pg.screenshot(path=SAIDA / "02-mesa.png")
 
         if SO == "favoritas":
-            favoritas(b, pg.context.storage_state()); ver("pagina sem erro de JS", not erros, str(erros[:5]))
+            favoritas(b, pg.context.storage_state())
+        if SO == "segurar":
+            segurar(b, pg.context.storage_state())
+        if SO:
+            ver("pagina sem erro de JS", not erros, str(erros[:5]))
             print("%d OK / %d FALHA   telas em %s" % (OK, FALHA, SAIDA)); raise SystemExit(1 if FALHA else 0)
         baixou = []; pg.on("download", lambda d: baixou.append(d.suggested_filename))
 
@@ -579,7 +656,7 @@ try:
             pg.screenshot(path=SAIDA / ("40-ajustes-%s.png" % tema)); ir(pg, "#/mesa"); pg.wait_for_timeout(700); pg.screenshot(path=SAIDA / ("41-mesa-%s.png" % tema))
         ver("tema fica na conta", pg.evaluate("fetch('/api/state').then(r=>r.json()).then(r=>r.user.prefs.theme)") == "macadamia")
         est = pg.context.storage_state()
-        favoritas(b, est)
+        favoritas(b, est); segurar(b, est)
         for nome, w, h, t in (("bem-estreito", 320, 620, True), ("deitado", 820, 375, True), ("deitado-pequeno", 640, 340, True), ("pc", 1366, 768, False), ("tablet", 834, 1112, True)):
             q = pagina(b, w, h, t, storage_state=est); q.goto(U); q.wait_for_selector(".ficha h2"); q.wait_for_timeout(700); q.screenshot(path=SAIDA / ("50-%s-mesa.png" % nome))
             for cid in CAMS:

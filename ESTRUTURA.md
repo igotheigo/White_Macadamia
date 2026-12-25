@@ -12,7 +12,7 @@ Dados em `/data`: `macadamia.db`, `secret.key`, `midia/<id da conta>/<id>.jpg|mp
 - `mesa.js` - a mesa que desliza e as favoritas (coração, seletor Todas/Favoritas; `lista` = números de `CAMERAS` da esquerda para a direita, `lugar` = o inverso, `arrumar` refaz a ordem)
 - `camera.js` - EV (`montarDial`, `evAparelho`), revelações (`mostrar`: negativo, prensa, digita, imprime, recebe, monta), som da Radioamadora (`chiado`), mira do Autômato (`medir`, `mirar`), som do disquete, visor, botões, foto, vídeo, temporizador, flash, zoom, tela cheia, ajustes da câmera
 - `envio.js` - fila de fotos no aparelho, vídeo em pedaços, baixar pela galeria
-- `galeria.js` - grade e visor de foto
+- `galeria.js` - grade (segurar para selecionar: `segurar`) e visor de foto
 - `ajustes.js` - entrar, ajustes, contas
 
 **servidor/static/css/** - `base.css` (temas, vidro, botões), `mesa.css`, `camera.css`, `telas.css`

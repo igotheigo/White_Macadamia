@@ -88,3 +88,11 @@ Também pedido: tudo que é visual segue o `APPLE.md`. A foto ia sozinha para o 
 - `WM_SO=favoritas python testes/test_tela.py` prova só esta parte, em um minuto.
 - Corrigido: no teclado, com a mesa andando rápido, o foco ficava numa câmera fora do centro (e Enter abriria a errada).
 - NÃO verificado em celular real: a vibração curta ao marcar.
+
+### 24/12/2026 - versão 8: segurar na foto para selecionar
+- Pedido do Igor: por costume de outros apps ele segurava na foto e nada acontecia. Agora segurar (0,4 s) começa a seleção com ela marcada; depois é só tocar nas outras. O botão "Selecionar" continua.
+- Sem soltar, arrastar marca as do caminho; na borda a grade rola sozinha. Começar numa já marcada desmarca o caminho.
+- Quem entrou segurando sai da seleção ao desmarcar a última; pelo botão, continua nela.
+- A grade não é mais redesenhada ao entrar e sair da seleção (só muda a marca).
+- `WM_SO=segurar python testes/test_tela.py` prova só esta parte.
+- NÃO verificado em celular real: a vibração e o menu "salvar imagem" do Chrome (no teste ele é imitado, o navegador de teste não abre sozinho).
