@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # White Macadamia - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=48ba08f22d41ba178a926ac122ef225b8fe0ff32
+REV=b0371762d93f6748c2a2f0c1983e9409f716f383
 REPO=igotheigo/White_Macadamia
 IP=${WM_IP:-100.80.17.50}
 BASE=${WM_BASE:-/root/white-macadamia}
@@ -70,7 +70,7 @@ f1ac4bed4c5c34bb932a205c96e80da684709233de0059b2e6fdfef295e2bb03  static/js/came
 de1a1f37d92d06d48b7063cc5ad1e6e88e7607f55bcfbfef26d54dd41331d74f  static/js/envio.js
 1d23d2147bb15123cf1c47c3e75d9be3be75b724e54deb57281788aae5cf3049  static/js/filtros.js
 e08eca5e2d119ba168e0278d8cd30dc500fad4504c8cb00e644461f5291fa142  static/js/galeria.js
-15b4d3ef436b90d5e456b26b9d411ed02a190a1b47468fdbf1a1f0b2d17a7ff5  static/js/mesa.js
+4f13bc5d95c8baf09eeffdde4e1757589d4990a70c8965a95e572424910f51ab  static/js/mesa.js
 2e4421959abc058b023faa024836224bf0dbab13dbdd1fccdd6e5be0d466a76d  static/js/nucleo.js
 506e161714837171074a7f3b35dee7ead0782f61797ccfc34006de9fe9c2797a  static/js/pontos.js
 3fd7e0c9089906207eb0338b05e002353da22fb4c897747885161cedc5dacfdc  static/manifest.webmanifest
