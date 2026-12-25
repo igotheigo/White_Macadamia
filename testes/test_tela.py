@@ -149,7 +149,7 @@ def favoritas(b, est):
     # so as favoritas
     q.tap(".quais [data-q=fav]"); q.wait_for_timeout(500); d = q.evaluate(MESA); k = len(antes)
     ver("Favoritas deixa so elas", d["so"] and d["pontos"] == k and d["favo"] == 0, d)
-    anda(q, 12); d = q.evaluate(MESA); ver("e a mesa termina na ultima favorita", CAMS[d["centro"]] == antes[-1] and d["ponto"] == k - 1, (d, antes))
+    anda(q, 12); d = q.evaluate(MESA); ver("o foco do teclado fica na camera do centro", q.evaluate("document.activeElement===document.querySelector('.cam.centro')")); ver("e a mesa termina na ultima favorita", CAMS[d["centro"]] == antes[-1] and d["ponto"] == k - 1, (d, antes))
     ver("nada depois da ultima", q.evaluate("()=>[...document.querySelectorAll('.enfeite')].filter(e=>e.style.visibility!=='hidden').length") <= k - 1)
     q.screenshot(path=SAIDA / "71-so-favoritas.png")
     q.touchscreen.tap(206, 400); camera_pronta(q, antes[-1]); ver("tocar abre a camera certa", True)

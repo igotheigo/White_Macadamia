@@ -86,4 +86,5 @@ Também pedido: tudo que é visual segue o `APPLE.md`. A foto ia sozinha para o 
 - As favoritas ficam na conta (valem em qualquer aparelho); o seletor fica no aparelho.
 - Preferências: o que foi mudado sem conexão agora é guardado e mandado quando a conexão volta, e o que ainda não chegou ao servidor não é desfeito ao abrir os ajustes. Vale enquanto o app está aberto.
 - `WM_SO=favoritas python testes/test_tela.py` prova só esta parte, em um minuto.
+- Corrigido: no teclado, com a mesa andando rápido, o foco ficava numa câmera fora do centro (e Enter abriria a errada).
 - NÃO verificado em celular real: a vibração curta ao marcar.

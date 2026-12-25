@@ -29,6 +29,7 @@ export function criarMesa(raiz, abrir) {
     [...pontos.children].forEach((p, k) => p.classList.toggle('on', k === i));
     fav.setAttribute('aria-pressed', minha); fav.setAttribute('aria-label', minha ? `Tirar a ${c.nome} das favoritas` : `Pôr a ${c.nome} nas favoritas`);
     cams.forEach((b, k) => { b.classList.toggle('centro', k === lista[i]); b.tabIndex = k === lista[i] ? 0 : -1; });
+    if (cams.includes(document.activeElement)) cams[lista[i]].focus({ preventScroll: true });     // o foco do teclado acompanha o centro
     $('.ant', raiz).disabled = i === 0; $('.prox', raiz).disabled = i === N - 1;
     try { sessionStorage.setItem('wm-mesa', c.id); } catch { /* so conveniencia */ }
   }
@@ -90,7 +91,7 @@ export function criarMesa(raiz, abrir) {
   let roda = 0;
   raiz.addEventListener('wheel', (e) => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; e.preventDefault(); const t = performance.now(); if (t - roda < 260 || Math.abs(d) < 8) return; roda = t; ir(m.alvo + Math.sign(d)); }, { passive: false });
   $('.ant', raiz).onclick = () => ir(Math.round(m.alvo) - 1); $('.prox', raiz).onclick = () => ir(Math.round(m.alvo) + 1);
-  raiz.addEventListener('keydown', (e) => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s && !e.target.closest('.quais')) { e.preventDefault(); ir(Math.round(m.alvo) + s); if (e.target.closest('.cam')) cams[lista[Math.max(0, Math.min(N - 1, Math.round(m.alvo)))]].focus({ preventScroll: true }); } });
+  raiz.addEventListener('keydown', (e) => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s && !e.target.closest('.quais')) { e.preventDefault(); ir(Math.round(m.alvo) + s); } });
   function usar(b) { const i = +b.dataset.i; m.ir(lugar[i], { resposta: 0.35 }); abrir(CAMERAS[i].id, b); }
   trilho.addEventListener('click', (e) => { const b = e.target.closest('.cam'); if (b && e.detail === 0) usar(b); });     // teclado e leitor de tela
   arrumar(false);
