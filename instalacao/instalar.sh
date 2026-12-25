@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # White Macadamia - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=43a9d6d9ff863a52730f0f818214f334f06edd1c
+REV=1520215d1ea9197dd70600bf2c75d53998170895
 REPO=igotheigo/White_Macadamia
 IP=${WM_IP:-100.80.17.50}
 BASE=${WM_BASE:-/root/white-macadamia}
@@ -49,7 +49,7 @@ cat > "$TMP/manifest" <<'MANIFESTO'
 5d400c666db1c5b674fc20634bd6470daf032bac6481adbf8734c494ef92abf7  requirements.txt
 139601798df02932eb6a9ef501db2fb070bf18d5edaf9f92911d5f7fd2892ea6  static/css/base.css
 737f65c7606285cd4a60c469edc531f4b6626972fd6f7426b18d73ca027d5956  static/css/camera.css
-79869f4639b1c57c1c67533f5e59485cfd2537e3177b8370bf54ef8ef8f12fa6  static/css/mesa.css
+1afd89d43233fcb9fa06996e25c525ee67ea8fe6b38562430d10256ae9ed2273  static/css/mesa.css
 f451f71e56161913ca3f68c13f4b5bba8b11df18e19f14db762ccaf9bf614f9d  static/css/telas.css
 163a2b400e16916ad3196296c946c526d0efce6baf22a2164269ffc62fb9f671  static/fontes/caveat-LICENSE.txt
 d51e2283010e661d9f3dafdc9ff4b82b2ebcb2f7aa43ca48a105f5f68d46cc32  static/fontes/caveat.woff2
@@ -66,11 +66,11 @@ bdac4a45e6125092134d59956634459d8656601b400736bc04b1627405cba45a  static/index.h
 ed92d131dbedc79458ba5a7b08a36d255b8866b6c85889553f5fe26cdaddff69  static/js/ajustes.js
 b38034120b5ee38df33a8e31ed73e3cb45e68d6e02291e08d5df24e7a0db8eba  static/js/app.js
 0ec24da8c78aeec49057ff3621a2bbac1e7b7b66e10d52f24dc1e624005f4883  static/js/camera.js
-99582219d423c3575621e07bef40f3896528295c02d7bac06257d270cffe9cee  static/js/cameras.js
+d6f0776634bd6ea7cce1a992001b32910dca6312c696d2fbeaf95aab6d025eeb  static/js/cameras.js
 de1a1f37d92d06d48b7063cc5ad1e6e88e7607f55bcfbfef26d54dd41331d74f  static/js/envio.js
 25069e400b3a49b7b86a6073068d8113b351d38d16ad5fae31d8f848cc75300c  static/js/filtros.js
 740d5fe7ac85e2173a8408b6de3b12de5491221f2625ffbbb465d8e06e5c1100  static/js/galeria.js
-b8e6338955214f33d58c99c85469e9a3bf829de59da11173ffebe7877d0b33e4  static/js/mesa.js
+eb7657dc7898d264a5d337915324ec61d448cab20297fde33e7528677ab2482c  static/js/mesa.js
 2e4421959abc058b023faa024836224bf0dbab13dbdd1fccdd6e5be0d466a76d  static/js/nucleo.js
 506e161714837171074a7f3b35dee7ead0782f61797ccfc34006de9fe9c2797a  static/js/pontos.js
 3fd7e0c9089906207eb0338b05e002353da22fb4c897747885161cedc5dacfdc  static/manifest.webmanifest
